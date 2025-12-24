@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>病房管理</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.85); padding: 12px 18px; border-radius: 8px; margin: 4px 10px; }
+    .sidebar .nav-link.active, .sidebar .nav-link:hover { background: rgba(255,255,255,0.18); color: #fff; }
+    .status-badge { min-width: 70px; }
+    /* 角色主题色，保持与各自主页一致（admin 红金） */
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse text-white"
+         th:classappend="${session.currentUser.role.name() == 'ADMIN' ? 'theme-admin' : (session.currentUser.role.name() == 'DOCTOR' ? 'theme-doctor' : 'theme-patient')}">
+      <div class="position-sticky pt-3">
+        <!-- 管理员菜单，保持与 admin/dashboard 风格一致 -->
+        <th:block th:if="${session.currentUser.role.name() == 'ADMIN'}">
+          <h4 class="text-white text-center mb-4"><i class="fas fa-user-shield me-2"></i>管理控制台</h4>
+          <ul class="nav flex-column">
+            <li class="nav-item"><a class="nav-link" href="/admin/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/users"><i class="fas fa-users me-2"></i>用户管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-clock me-2"></i>排班调度</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/system"><i class="fas fa-cog me-2"></i>系统管理</a></li>
+            <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+          </ul>
+        </th:block>
+        <!-- 医生菜单，保持与 doctor/dashboard 风格一致 -->
+        <th:block th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+          <h4 class="text-white text-center mb-4"><i class="fas fa-user-md me-2"></i>医生工作台</h4>
+          <ul class="nav flex-column">
+            <li class="nav-item"><a class="nav-link" href="/doctor/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-clock me-2"></i>我的排班</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/room"><i class="fas fa-bed me-2"></i>病房一览</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+          </ul>
+        </th:block>
+        <!-- 患者菜单（只查看病房） -->
+        <th:block th:if="${session.currentUser.role.name() == 'PATIENT'}">
+          <h4 class="text-white text-center mb-4"><i class="fas fa-heartbeat me-2"></i>康复中心</h4>
+          <ul class="nav flex-column">
+            <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment"><i class="fas fa-calendar-plus me-2"></i>预约挂号</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-notes-medical me-2"></i>我的预约</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record"><i class="fas fa-file-prescription me-2"></i>我的病历</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/room"><i class="fas fa-bed me-2"></i>病房一览</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>医院公告</a></li>
+            <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+          </ul>
+        </th:block>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h3 class="mb-0">病房管理</h3>
+          <small class="text-muted">总床位 <span th:text="${totalBeds}">0</span> | 已用 <span th:text="${occupiedBeds}">0</span> | 使用率 <span th:text="${roomUsageRate} + '%'">0%</span></small>
+        </div>
+        <div th:if="${session.currentUser.role.name() == 'ADMIN'}">
+          <button class="btn btn-primary btn-sm" onclick="openRoomModal()"><i class="fas fa-plus me-1"></i>新增病房</button>
+        </div>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+              <tr>
+                <th>ID</th>
+                <th>病房</th>
+                <th>床位</th>
+                <th>状态</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr th:each="r : ${rooms}">
+                <td th:text="${r.id}">1</td>
+                <td th:text="${r.name}">A101</td>
+                <td>
+                  <span th:text="${r.occupied}">0</span>/<span th:text="${r.capacity}">0</span>
+                </td>
+                <td>
+                  <span class="badge status-badge"
+                        th:classappend="${r.status.name() == 'AVAILABLE' ? 'bg-success' : (r.status.name() == 'FULL' ? 'bg-danger' : 'bg-secondary')}"
+                        th:text="${r.status.name() == 'AVAILABLE' ? '可用' : (r.status.name() == 'FULL' ? '满床' : '维护')}">可用</span>
+                </td>
+                <td th:text="${r.remark}">-</td>
+                <td>
+                  <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary"
+                            th:if="${session.currentUser.role.name() == 'ADMIN'}"
+                            th:onclick="'editRoom(' + ${r.id} + ')'">编辑</button>
+                    <button class="btn btn-outline-danger"
+                            th:if="${session.currentUser.role.name() == 'ADMIN'}"
+                            th:onclick="'deleteRoom(' + ${r.id} + ')'">删除</button>
+                    <span class="text-muted small" th:if="${session.currentUser.role.name() != 'ADMIN'}">仅查看</span>
+                  </div>
+                </td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(rooms)}">
+                <td colspan="6" class="text-center text-muted py-4">暂无病房数据</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 新增/编辑病房 Modal -->
+<div class="modal fade" id="roomModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="roomModalTitle">新增病房</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="roomId">
+        <div class="mb-3">
+          <label class="form-label">病房名称/编号</label>
+          <input type="text" class="form-control" id="roomName">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">床位总数</label>
+          <input type="number" min="0" class="form-control" id="roomCapacity" value="0">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">已占用床位</label>
+          <input type="number" min="0" class="form-control" id="roomOccupied" value="0">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">状态</label>
+          <select class="form-select" id="roomStatus">
+            <option value="AVAILABLE">可用</option>
+            <option value="FULL">满床</option>
+            <option value="MAINTENANCE">维护</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">备注</label>
+          <textarea class="form-control" id="roomRemark" rows="2" placeholder="可填写科室、说明等"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" onclick="submitRoom()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+  const ROOM_API = /*[[@{/api/room-manage}]]*/ '/api/room-manage';
+
+  function openRoomModal() {
+    console.debug('openRoomModal');
+    document.getElementById('roomId').value = '';
+    document.getElementById('roomName').value = '';
+    document.getElementById('roomCapacity').value = 0;
+    document.getElementById('roomOccupied').value = 0;
+    document.getElementById('roomStatus').value = 'AVAILABLE';
+    document.getElementById('roomRemark').value = '';
+    document.getElementById('roomModalTitle').textContent = '新增病房';
+    new bootstrap.Modal(document.getElementById('roomModal')).show();
+  }
+
+  function editRoom(id) {
+    fetch(`${ROOM_API}`)
+      .then(r => {
+        if(!r.ok) throw new Error('加载失败，可能未登录或无权限');
+        return r.json();
+      })
+      .then(list => {
+        const room = list.find(x => x.id === id);
+        if (!room) { alert('未找到病房'); return; }
+        document.getElementById('roomId').value = room.id;
+        document.getElementById('roomName').value = room.name;
+        document.getElementById('roomCapacity').value = room.capacity;
+        document.getElementById('roomOccupied').value = room.occupied;
+        document.getElementById('roomStatus').value = room.status;
+        document.getElementById('roomRemark').value = room.remark || '';
+        document.getElementById('roomModalTitle').textContent = '编辑病房';
+        new bootstrap.Modal(document.getElementById('roomModal')).show();
+      })
+      .catch(err => {
+        console.error(err);
+        alert(err.message || '加载失败');
+      });
+  }
+
+  function submitRoom() {
+    const id = document.getElementById('roomId').value;
+    const payload = {
+      name: document.getElementById('roomName').value,
+      capacity: Number(document.getElementById('roomCapacity').value || 0),
+      occupied: Number(document.getElementById('roomOccupied').value || 0),
+      status: document.getElementById('roomStatus').value,
+      remark: document.getElementById('roomRemark').value
+    };
+    if (!payload.name) { alert('请填写病房名称'); return; }
+    if (payload.occupied > payload.capacity) { alert('已占用不能大于总床位'); return; }
+
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `${ROOM_API}/${id}` : ROOM_API;
+    fetch(url, {
+      method,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(res => {
+      if (res.ok) {
+        alert('已保存');
+        location.reload();
+      } else {
+        res.text().then(t => alert(t || '保存失败（请确认已登录管理员且有权限）'));
+      }
+    }).catch((e) => {
+      console.error(e);
+      alert('网络错误，请稍后再试');
+    });
+  }
+
+  function deleteRoom(id) {
+    if (!confirm('确认删除该病房？')) return;
+    fetch(`${ROOM_API}/${id}`, { method: 'DELETE' })
+      .then(res => {
+        if (res.ok) {
+          alert('已删除');
+          location.reload();
+        } else {
+          res.text().then(t => alert(t || '删除失败（请确认已登录管理员且有权限）'));
+        }
+      }).catch((e) => {
+        console.error(e);
+        alert('网络错误，请稍后再试');
+      });
+  }
+
+  window.openRoomModal = openRoomModal;
+  window.editRoom = editRoom;
+  window.submitRoom = submitRoom;
+  window.deleteRoom = deleteRoom;
+</script>
+</body>
+</html>

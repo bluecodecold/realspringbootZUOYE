@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>预约管理 - 医疗管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 15px 20px; margin: 5px 10px; border-radius: 8px; }
+    .sidebar .nav-link.active { background: rgba(255,255,255,0.2); color: white; }
+    /* 🎨 角色专属主题色 */
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse"
+         th:classappend="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? 'theme-patient' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? 'theme-doctor' : 'theme-admin')}">
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4">
+          <i th:class="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? 'fas fa-heartbeat' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? 'fas fa-user-md' : 'fas fa-user-shield')} + ' me-2'"></i>
+          <span th:text="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? '康复中心' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? '医生工作台' : '管理控制台')}"></span>
+        </h4>
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+          
+          <!-- 患者菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT'}">
+            <li class="nav-item"><a class="nav-link" href="/appointment"><i class="fas fa-calendar-plus me-2"></i>预约挂号</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/appointment/manage"><i class="fas fa-notes-medical me-2"></i>我的预约</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record"><i class="fas fa-file-prescription me-2"></i>我的病历</a></li>
+            <li class="nav-item"><a class="nav-link" href="/patient/profile"><i class="fas fa-user-circle me-2"></i>个人档案</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>医院公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip"><i class="fas fa-heartbeat me-2"></i>健康常识</a></li>
+          </th:block>
+          
+          <!-- 医生菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'DOCTOR'}">
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-calendar-alt me-2"></i>排班管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-edit me-2"></i>文章发布</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+          </th:block>
+          
+          <!-- 管理员菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'ADMIN'}">
+            <li class="nav-item"><a class="nav-link" href="/admin/users"><i class="fas fa-users me-2"></i>用户管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/appointment/manage"><i class="fas fa-calendar me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-clock me-2"></i>排班调度</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/system"><i class="fas fa-cog me-2"></i>系统管理</a></li>
+          </th:block>
+          
+          <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+      <h2 class="mb-4">预约管理</h2>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+              <tr>
+                <th>时间</th>
+                <th th:if="${session.currentUser.role.name() != 'PATIENT'}">患者姓名</th>
+                <th th:if="${session.currentUser.role.name() != 'DOCTOR'}">医生姓名</th>
+                <th>症状描述</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr th:each="appt : ${appointments}">
+                <td th:text="${#temporals.format(appt.appointmentTime, 'yyyy-MM-dd HH:mm')}"></td>
+
+                <td th:if="${session.currentUser.role.name() != 'PATIENT'}"
+                    th:text="${appt.patient.realName}"></td>
+
+                <td th:if="${session.currentUser.role.name() != 'DOCTOR'}"
+                    th:text="${appt.doctor.realName}"></td>
+
+                <td th:text="${appt.symptoms}"></td>
+
+                <td>
+                                        <span class="badge"
+                                              th:classappend="${appt.status.name() == 'PENDING' ? 'bg-warning' : (appt.status.name() == 'COMPLETED' ? 'bg-success' : 'bg-secondary')}"
+                                              th:text="${appt.status.getDescription()}">待就诊</span>
+                </td>
+
+                <td>
+                  <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-sm btn-outline-info" 
+                            th:onclick="'showDetail(' + ${appt.id} + ')'">
+                      <i class="fas fa-eye"></i> 详情
+                    </button>
+                    
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                          th:if="${session.currentUser.role.name() == 'PATIENT' && appt.status.name() == 'PENDING'}"
+                          th:onclick="'cancelAppointment(' + ${appt.id} + ')'">
+                      <i class="fas fa-times"></i> 取消
+                  </button>
+
+                    <button type="button" class="btn btn-sm btn-primary"
+                          th:if="${session.currentUser.role.name() == 'DOCTOR' && appt.status.name() == 'PENDING'}"
+                          th:onclick="'completeAppointment(' + ${appt.id} + ')'">
+                      <i class="fas fa-check"></i> 完成
+                    </button>
+
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            th:if="${session.currentUser.role.name() == 'ADMIN'}"
+                            th:onclick="'editAppointment(' + ${appt.id} + ')'">
+                      <i class="fas fa-edit"></i> 编辑
+                  </button>
+
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            th:if="${session.currentUser.role.name() == 'ADMIN'}"
+                            th:onclick="'deleteAppointment(' + ${appt.id} + ')'">
+                      <i class="fas fa-trash"></i> 删除
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr th:if="${#lists.isEmpty(appointments)}">
+                <td colspan="6" 
+                    th:colspan="${session.currentUser.role.name() == 'ADMIN' ? 7 : 6}"
+                    class="text-center text-muted py-4">
+                  <i class="fas fa-calendar-times fa-2x mb-2 d-block"></i>
+                  暂无预约记录
+                </td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 详情模态框 -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">预约详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="detailContent">
+        <p class="text-center">加载中...</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑预约模态框 -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">编辑预约</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editForm">
+          <input type="hidden" id="editId">
+          <div class="mb-3">
+            <label class="form-label">患者姓名</label>
+            <input type="text" class="form-control" id="editPatientName" readonly>
+            <input type="hidden" id="editPatientId">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">医生姓名</label>
+            <select class="form-select" id="editDoctorId">
+              <option value="">请选择医生</option>
+              <option th:each="doctor : ${doctors}" 
+                      th:value="${doctor.id}" 
+                      th:text="${doctor.realName} + ' (' + ${doctor.phone} + ')'">
+                医生
+              </option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">预约时间 <span class="text-danger">*</span></label>
+            <input type="datetime-local" class="form-control" id="editAppointmentTime" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">症状描述</label>
+            <textarea class="form-control" id="editSymptoms" rows="3"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">诊断结果</label>
+            <textarea class="form-control" id="editDiagnosis" rows="2"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">处方</label>
+            <textarea class="form-control" id="editPrescription" rows="2"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">状态</label>
+            <select class="form-select" id="editStatus">
+              <option value="PENDING">待就诊</option>
+              <option value="COMPLETED">已完成</option>
+              <option value="CANCELLED">已取消</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" onclick="saveEdit()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+  let detailModal, editModal;
+  const doctors = /*[[${doctors}]]*/ [];
+
+  // 页面加载时初始化模态框和医生列表
+  document.addEventListener('DOMContentLoaded', function() {
+    try {
+      detailModal = new bootstrap.Modal(document.getElementById('detailModal'));
+      editModal = new bootstrap.Modal(document.getElementById('editModal'));
+      
+      // 加载医生列表到编辑表单（如果是管理员）
+      const doctorSelect = document.getElementById('editDoctorId');
+      if (doctorSelect && doctors && Array.isArray(doctors) && doctors.length > 0) {
+        doctors.forEach(doctor => {
+          const option = document.createElement('option');
+          option.value = doctor.id;
+          option.textContent = doctor.realName + ' (电话: ' + (doctor.phone || '') + ')';
+          doctorSelect.appendChild(option);
+        });
+      }
+    } catch (error) {
+      console.error('初始化错误:', error);
+    }
+  });
+
+  // 显示详情
+  function showDetail(id) {
+    console.log('showDetail called with id:', id);
+    try {
+      // 先确保模态框已初始化
+      if (!detailModal) {
+        detailModal = new bootstrap.Modal(document.getElementById('detailModal'));
+      }
+      
+      fetch('/api/appointments/' + id)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('加载失败: ' + response.status);
+          }
+          return response.json();
+        })
+        .then(appointment => {
+        const content = `
+          <div class="row g-3">
+            <div class="col-md-6">
+              <strong>预约时间：</strong>
+              <p>${formatDateTime(appointment.appointmentTime)}</p>
+            </div>
+            <div class="col-md-6">
+              <strong>状态：</strong>
+              <p><span class="badge ${getStatusClass(appointment.status)}">${getStatusText(appointment.status)}</span></p>
+            </div>
+            <div class="col-md-6">
+              <strong>患者：</strong>
+              <p>${appointment.patient ? appointment.patient.realName : '未关联'} (${appointment.patient ? appointment.patient.phone : '-'})</p>
+            </div>
+            <div class="col-md-6">
+              <strong>医生：</strong>
+              <p>${appointment.doctor ? appointment.doctor.realName : '未关联'} (${appointment.doctor ? appointment.doctor.phone : '-'})</p>
+            </div>
+            <div class="col-12">
+              <strong>症状描述：</strong>
+              <p>${appointment.symptoms || '无'}</p>
+            </div>
+            ${appointment.diagnosis ? `
+            <div class="col-12">
+              <strong>诊断结果：</strong>
+              <p>${appointment.diagnosis}</p>
+            </div>
+            ` : ''}
+            ${appointment.prescription ? `
+            <div class="col-12">
+              <strong>处方：</strong>
+              <p>${appointment.prescription}</p>
+            </div>
+            ` : ''}
+            <div class="col-md-6">
+              <strong>创建时间：</strong>
+              <p>${appointment.createTime ? formatDateTime(appointment.createTime) : '-'}</p>
+            </div>
+          </div>
+        `;
+        document.getElementById('detailContent').innerHTML = content;
+        detailModal.show();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('加载详情失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('showDetail error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 编辑预约
+  function editAppointment(id) {
+    console.log('editAppointment called with id:', id);
+    try {
+      // 先确保模态框已初始化
+      if (!editModal) {
+        editModal = new bootstrap.Modal(document.getElementById('editModal'));
+      }
+      
+      // 如果医生列表为空，先加载医生列表
+      const doctorSelect = document.getElementById('editDoctorId');
+      if ((!doctors || !Array.isArray(doctors) || doctors.length === 0) && doctorSelect && doctorSelect.options.length <= 1) {
+        fetch('/api/users/role/DOCTOR')
+          .then(response => {
+            if (!response.ok) {
+              throw new Error('加载医生列表失败');
+            }
+            return response.json();
+          })
+          .then(doctorList => {
+            if (doctorSelect) {
+              doctorList.forEach(doctor => {
+                const option = document.createElement('option');
+                option.value = doctor.id;
+                option.textContent = doctor.realName + ' (电话: ' + (doctor.phone || '') + ')';
+                doctorSelect.appendChild(option);
+              });
+            }
+            loadAppointmentForEdit(id);
+          })
+          .catch(error => {
+            console.error('Error loading doctors:', error);
+            loadAppointmentForEdit(id);
+          });
+      } else {
+        loadAppointmentForEdit(id);
+      }
+    } catch (error) {
+      console.error('editAppointment error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+  
+  // 加载预约信息到编辑表单
+  function loadAppointmentForEdit(id) {
+    fetch('/api/appointments/' + id)
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('加载失败: ' + response.status);
+        }
+        return response.json();
+      })
+      .then(appointment => {
+        document.getElementById('editId').value = appointment.id;
+        document.getElementById('editPatientId').value = appointment.patient ? appointment.patient.id : '';
+        document.getElementById('editPatientName').value = appointment.patient ? appointment.patient.realName : '';
+        document.getElementById('editDoctorId').value = appointment.doctor ? appointment.doctor.id : '';
+        document.getElementById('editAppointmentTime').value = formatDateTimeLocal(appointment.appointmentTime);
+        document.getElementById('editSymptoms').value = appointment.symptoms || '';
+        document.getElementById('editDiagnosis').value = appointment.diagnosis || '';
+        document.getElementById('editPrescription').value = appointment.prescription || '';
+        document.getElementById('editStatus').value = appointment.status;
+        editModal.show();
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('加载预约信息失败：' + error.message);
+      });
+  }
+
+  // 保存编辑
+  function saveEdit() {
+    const id = document.getElementById('editId').value;
+    const appointmentData = {
+      doctor: { id: document.getElementById('editDoctorId').value },
+      appointmentTime: document.getElementById('editAppointmentTime').value.replace('T', 'T') + ':00',
+      symptoms: document.getElementById('editSymptoms').value,
+      diagnosis: document.getElementById('editDiagnosis').value,
+      prescription: document.getElementById('editPrescription').value,
+      status: document.getElementById('editStatus').value
+    };
+
+    fetch('/api/appointments/' + id, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(appointmentData)
+    })
+      .then(response => {
+        if (response.ok) {
+          return response.json();
+        } else {
+          return response.text().then(text => {
+            throw new Error(text || '更新失败');
+          });
+        }
+      })
+      .then(data => {
+        alert('✅ 更新成功！');
+        editModal.hide();
+        location.reload();
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('❌ 更新失败：' + error.message);
+      });
+  }
+
+  // 删除预约
+  function deleteAppointment(id) {
+    console.log('deleteAppointment called with id:', id);
+    if(!confirm('确定要删除这个预约吗？此操作不可恢复！')) return;
+    
+    try {
+      fetch('/api/appointments/' + id, {
+        method: 'DELETE'
+      })
+        .then(response => {
+          if(response.ok) {
+            return response.text();
+          } else {
+            return response.text().then(text => {
+              throw new Error(text || '删除失败');
+            });
+          }
+        })
+        .then(data => {
+          alert('✅ 删除成功！');
+          location.reload();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('❌ 删除失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('deleteAppointment error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 取消预约
+  function cancelAppointment(id) {
+    console.log('cancelAppointment called with id:', id);
+    if(!confirm('确定取消这个预约吗？')) return;
+    updateStatus(id, 'CANCELLED');
+  }
+
+  // 完成预约 (医生)
+  function completeAppointment(id) {
+    console.log('completeAppointment called with id:', id);
+    if(!confirm('确认该患者诊疗已完成？')) return;
+    updateStatus(id, 'COMPLETED');
+  }
+
+  // 通用状态更新函数
+  function updateStatus(id, status) {
+    try {
+      fetch('/api/appointments/' + id + '/status?status=' + status, {
+        method: 'PUT'
+    })
+            .then(res => {
+              if(res.ok) {
+            return res.text();
+              } else {
+            return res.text().then(text => {
+              throw new Error(text || '操作失败');
+            });
+          }
+        })
+        .then(data => {
+          alert('✅ 操作成功！');
+          location.reload();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('❌ 操作失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('updateStatus error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 工具函数
+  function formatDateTime(dateTimeStr) {
+    if (!dateTimeStr) return '-';
+    const dt = new Date(dateTimeStr);
+    return dt.toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).replace(/\//g, '-');
+  }
+
+  function formatDateTimeLocal(dateTimeStr) {
+    if (!dateTimeStr) return '';
+    const dt = new Date(dateTimeStr);
+    const year = dt.getFullYear();
+    const month = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    const hours = String(dt.getHours()).padStart(2, '0');
+    const minutes = String(dt.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }
+
+  function getStatusClass(status) {
+    switch(status) {
+      case 'PENDING': return 'bg-warning';
+      case 'COMPLETED': return 'bg-success';
+      case 'CANCELLED': return 'bg-secondary';
+      default: return 'bg-secondary';
+    }
+  }
+
+  function getStatusText(status) {
+    switch(status) {
+      case 'PENDING': return '待就诊';
+      case 'COMPLETED': return '已完成';
+      case 'CANCELLED': return '已取消';
+      default: return status;
+    }
+  }
+</script>
+</body>
+</html>

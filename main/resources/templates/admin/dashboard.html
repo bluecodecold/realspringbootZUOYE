@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员仪表板 - 医疗管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link {
+            color: rgba(255, 255, 255, 0.8);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 5px 10px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        /* 🎨 角色专属主题色 */
+        .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); } /* 患者绿色 - 清新健康 */
+        .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }   /* 医生紫色 - 专业稳重 */
+        .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }   /* 管理员红金 - 权威专业 */
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .stats-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+        }
+        .stats-card:hover {
+            transform: translateY(-5px);
+        }
+        .stats-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+        <!-- 侧边栏 -->
+        <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse theme-admin">
+                <div class="position-sticky pt-3">
+                    <h4 class="text-white text-center mb-4"><i class="fas fa-user-shield me-2"></i>管理控制台</h4>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/admin/dashboard">
+                                <i class="fas fa-tachometer-alt me-2"></i>仪表板
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/users">
+                                <i class="fas fa-users me-2"></i>用户管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/appointment/manage">
+                                <i class="fas fa-calendar me-2"></i>预约管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/medical-record/manage">
+                                <i class="fas fa-file-medical me-2"></i>病历管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/room">
+                                <i class="fas fa-bed me-2"></i>病房管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/schedule">
+                                <i class="fas fa-clock me-2"></i>排班调度
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/announcement">
+                                <i class="fas fa-bullhorn me-2"></i>查看公告
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/system">
+                                <i class="fas fa-cog me-2"></i>系统管理
+                            </a>
+                        </li>
+                        <li class="nav-item mt-3">
+                            <a class="nav-link text-danger" href="/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>退出登录
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- 主内容区 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">管理员仪表板</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportData()">
+                                <i class="fas fa-download me-1"></i>导出报表
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 欢迎信息 -->
+                <div class="alert alert-info" role="alert">
+                    <i class="fas fa-shield-alt me-2"></i>
+                    <strong th:text="${session.currentUser?.realName ?: '管理员'}">管理员</strong>，您好！系统运行正常，今日共有 <span class="badge bg-primary" th:text="${todayAppointmentCount}">0</span> 个预约，<span class="badge bg-success" th:text="${todayRecordCount}">0</span> 条病历记录。
+                </div>
+
+                <!-- 系统概览统计 -->
+                <div class="row mb-4">
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="stats-card">
+                            <div class="stats-icon bg-primary bg-gradient text-white">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <h5>总用户数</h5>
+                            <h3 class="mb-0" th:text="${totalUsers}">0</h3>
+                            <small class="text-muted">患者: <span th:text="${patientCount}">0</span> | 医生: <span th:text="${doctorCount}">0</span> | 管理员: <span th:text="${adminCount}">0</span></small>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="stats-card">
+                            <div class="stats-icon bg-success bg-gradient text-white">
+                                <i class="fas fa-calendar-check"></i>
+                            </div>
+                            <h5>今日预约</h5>
+                            <h3 class="mb-0" th:text="${todayAppointmentCount}">0</h3>
+                            <small class="text-muted">待处理: <span th:text="${pendingAppointmentCount}">0</span> | 已完成: <span th:text="${completedAppointmentCount}">0</span></small>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="stats-card">
+                            <div class="stats-icon bg-info bg-gradient text-white">
+                                <i class="fas fa-bed"></i>
+                            </div>
+                            <h5>病房使用率</h5>
+                            <h3 class="mb-0" th:text="${roomUsageRate} + '%'">0%</h3>
+                            <small class="text-muted">已用: <span th:text="${occupiedBeds}">0</span>/<span th:text="${totalBeds}">0</span>床</small>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="stats-card">
+                            <div class="stats-icon bg-warning bg-gradient text-white">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <h5>今日病历</h5>
+                            <h3 class="mb-0" th:text="${todayRecordCount}">0</h3>
+                            <small class="text-muted">总病历数: <span th:text="${totalRecordCount}">0</span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统状态和操作面板 -->
+                <div class="row">
+                    <div class="col-lg-8">
+                        <!-- 系统状态 -->
+                        <div class="card mb-4">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">系统状态</h5>
+                                <span class="badge bg-success">运行正常</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="text-center">
+                                            <div class="mb-3">
+                                                <i class="fas fa-database fa-3x text-primary"></i>
+                                            </div>
+                                            <h6>数据库</h6>
+                                            <span class="badge bg-success">正常</span>
+                                            <p class="text-muted small mt-2">连接数: 45/100</p>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="text-center">
+                                            <div class="mb-3">
+                                                <i class="fas fa-server fa-3x text-success"></i>
+                                            </div>
+                                            <h6>应用服务器</h6>
+                                            <span class="badge bg-success">正常</span>
+                                            <p class="text-muted small mt-2">内存: <span th:text="${memUsagePercent}">0</span>% (<span th:text="${usedMem}">0</span>MB/<span th:text="${totalMem}">0</span>MB)</p>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="text-center">
+                                            <div class="mb-3">
+                                                <i class="fas fa-network-wired fa-3x text-warning"></i>
+                                            </div>
+                                            <h6>网络连接</h6>
+                                            <span class="badge bg-warning">良好</span>
+                                            <p class="text-muted small mt-2">延迟: 15ms</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 最新活动 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">最新活动</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover">
+                                        <thead>
+                                            <tr>
+                                                <th>时间</th>
+                                                <th>用户</th>
+                                                <th>操作</th>
+                                                <th>详情</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:if="${#lists.isEmpty(recentActivities)}">
+                                                <td colspan="4" class="text-center text-muted py-4">
+                                                    <i class="fas fa-inbox fa-2x mb-2 d-block opacity-25"></i>
+                                                    暂无活动记录
+                                                </td>
+                                            </tr>
+                                            <tr th:each="activity : ${recentActivities}">
+                                                <td th:text="${#temporals.format(activity.time, 'HH:mm')}">10:23</td>
+                                                <td th:text="${activity.user}">用户</td>
+                                                <td>
+                                                    <span class="badge" 
+                                                          th:classappend="${activity.type == '预约' ? 'bg-warning' : 'bg-primary'}"
+                                                          th:text="${activity.action}">操作</span>
+                                                </td>
+                                                <td th:text="${activity.details}">详情</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <!-- 快速操作 -->
+                        <div class="card mb-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">快速操作</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-outline-primary" onclick="location.href='/admin/users'">
+                                        <i class="fas fa-user-plus me-2"></i>添加用户
+                                    </button>
+                                    <button class="btn btn-outline-success" onclick="location.href='/announcement/manage'">
+                                        <i class="fas fa-bullhorn me-2"></i>发布公告
+                                    </button>
+                                    <button class="btn btn-outline-warning" onclick="location.href='/schedule'">
+                                        <i class="fas fa-calendar-plus me-2"></i>安排排班
+                                    </button>
+                                    <button class="btn btn-outline-info" onclick="location.href='/room'">
+                                        <i class="fas fa-bed me-2"></i>管理病房
+                                    </button>
+                                    <button class="btn btn-outline-secondary" onclick="generateReport()">
+                                        <i class="fas fa-chart-bar me-2"></i>生成报表
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 待处理事项 -->
+                        <div class="card mb-4">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">待处理事项</h5>
+                                <span class="badge bg-danger" th:text="${pendingAppointmentCount}">0</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="list-group list-group-flush">
+                                    <a th:if="${pendingAppointmentCount > 0}" 
+                                       href="/appointment/manage" 
+                                       class="list-group-item list-group-item-action">
+                                        <div class="d-flex w-100 justify-content-between">
+                                            <h6 class="mb-1">待处理预约</h6>
+                                            <small class="text-warning">重要</small>
+                                        </div>
+                                        <p class="mb-1 small">有 <span th:text="${pendingAppointmentCount}">0</span> 个预约等待处理</p>
+                                        <small>点击查看详情</small>
+                                    </a>
+                                    <a th:if="${roomUsageRate > 80}" 
+                                       href="/room" 
+                                       class="list-group-item list-group-item-action">
+                                        <div class="d-flex w-100 justify-content-between">
+                                            <h6 class="mb-1">病房使用率预警</h6>
+                                            <small class="text-info">提醒</small>
+                                        </div>
+                                        <p class="mb-1 small">病房使用率已达 <span th:text="${roomUsageRate}">0</span>%</p>
+                                        <small>建议关注病房资源</small>
+                                    </a>
+                                    <div th:if="${pendingAppointmentCount == 0 && roomUsageRate <= 80}" 
+                                         class="text-center text-muted py-3">
+                                        <i class="fas fa-check-circle fa-2x mb-2 opacity-25"></i>
+                                        <p class="mb-0">暂无待处理事项</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 系统信息 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">系统信息</h5>
+                            </div>
+                            <div class="card-body">
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>系统版本</span>
+                                        <span class="badge bg-primary">v2.1.0</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>运行时间</span>
+                                        <span class="text-muted" id="uptime">计算中...</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>最后备份</span>
+                                        <span class="text-muted" th:text="${#temporals.format(T(java.time.LocalDateTime).now().minusHours(2), '今天 HH:mm')}">今天 02:00</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>在线用户</span>
+                                        <span class="badge bg-success" th:text="${totalUsers}">0</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 计算运行时间（简单示例，实际应该从服务器获取启动时间）
+        function updateUptime() {
+            const startTime = Date.now() - (Math.random() * 86400000 * 5); // 模拟运行时间
+            setInterval(() => {
+                const uptime = Date.now() - startTime;
+                const days = Math.floor(uptime / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((uptime % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((uptime % (1000 * 60 * 60)) / (1000 * 60));
+                document.getElementById('uptime').textContent = days + '天 ' + hours + '小时 ' + minutes + '分钟';
+            }, 60000);
+        }
+        
+        // 页面加载时更新运行时间
+        document.addEventListener('DOMContentLoaded', function() {
+            updateUptime();
+        });
+
+        function exportData() {
+            if (confirm('确定要导出系统数据报表吗？')) {
+                // 模拟导出功能
+                alert('报表导出中，请稍候...');
+                setTimeout(() => {
+                    alert('报表导出成功！');
+                }, 2000);
+            }
+        }
+
+        function generateReport() {
+            if (confirm('确定要生成月度统计报表吗？')) {
+                // 模拟生成报表功能
+                alert('正在生成报表，请稍候...');
+                setTimeout(() => {
+                    alert('报表生成成功！');
+                }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>

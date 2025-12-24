@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>排班与考勤 - 医疗管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    /* 侧边栏基础样式 */
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255, 255, 255, 0.8); padding: 15px 20px; border-radius: 8px; margin: 5px 10px; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255, 255, 255, 0.2); color: white; }
+
+    /* 🎨 角色专属主题色（与各自主页保持一致） */
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); } /* 医生紫 */
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }   /* 管理员红金 */
+
+    /* 状态标签颜色 */
+    .status-normal { background-color: #d1e7dd; color: #0f5132; }       /* 正常工作 */
+    .status-pending { background-color: #fff3cd; color: #664d03; }      /* 请假审核中 */
+    .status-leave { background-color: #f8d7da; color: #842029; }        /* 已请假 */
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse"
+         th:classappend="${session.currentUser.role.name() == 'DOCTOR' ? 'theme-doctor' : 'theme-admin'}">
+
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4">
+          <i th:class="${session.currentUser.role.name() == 'ADMIN' ? 'fas fa-user-shield' : 'fas fa-user-md'} + ' me-2'"></i>
+          <span th:text="${session.currentUser.role.name() == 'ADMIN' ? '管理控制台' : '医生工作台'}"></span>
+        </h4>
+
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+
+          <!-- 医生菜单 -->
+          <th:block th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+            <li class="nav-item"><a class="nav-link active" href="/schedule"><i class="fas fa-calendar-alt me-2"></i>排班管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-edit me-2"></i>文章发布</a></li>
+            <li class="nav-item"><a class="nav-link" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+          </th:block>
+
+          <!-- 管理员菜单 -->
+          <th:block th:if="${session.currentUser.role.name() == 'ADMIN'}">
+            <li class="nav-item"><a class="nav-link" href="/admin/users"><i class="fas fa-users me-2"></i>用户管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/schedule"><i class="fas fa-clock me-2"></i>排班调度</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/system"><i class="fas fa-cog me-2"></i>系统管理</a></li>
+          </th:block>
+
+          <li class="nav-item mt-3"><a class="nav-link text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+
+      <div th:if="${session.currentUser.role.name() == 'ADMIN'}">
+        <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+          <h2><i class="fas fa-calendar-alt text-dark me-2"></i>排班调度中心</h2>
+          <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addScheduleModal">
+            <i class="fas fa-plus-circle me-2"></i>分配新排班
+          </button>
+        </div>
+
+        <div class="card mb-4 border-warning" th:if="${!#lists.isEmpty(leaveRequests)}">
+          <div class="card-header bg-warning text-dark fw-bold">
+            <i class="fas fa-bell me-2"></i>待处理的请假申请
+          </div>
+          <div class="card-body p-0">
+            <table class="table table-striped mb-0">
+              <thead><tr><th>医生</th><th>日期</th><th>原因</th><th>操作</th></tr></thead>
+              <tbody>
+              <tr th:each="req : ${leaveRequests}">
+                <td th:text="${req.doctor.realName}">张医生</td>
+                <td th:text="${#temporals.format(req.date, 'MM-dd')}">12-20</td>
+                <td th:text="${req.leaveReason}" class="text-muted fst-italic">生病</td>
+                <td>
+                  <button class="btn btn-sm btn-success" th:onclick="'approveLeave(' + ${req.id} + ')'">批准</button>
+                  <button class="btn btn-sm btn-outline-secondary" th:onclick="'rejectLeave(' + ${req.id} + ')'">驳回</button>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h5 class="card-title mb-3">全院排班表</h5>
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+              <tr><th>ID</th><th>医生姓名</th><th>日期</th><th>班次</th><th>状态</th><th>已预约</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+              <tr th:each="s : ${schedules}">
+                <td th:text="${s.id}">1</td>
+                <td>
+                  <div class="d-flex align-items-center">
+                    <div class="bg-dark text-white rounded-circle d-flex justify-content-center align-items-center me-2" style="width: 30px; height: 30px;">
+                      <i class="fas fa-user-md"></i>
+                    </div>
+                    <span th:text="${s.doctor.realName}">张三</span>
+                  </div>
+                </td>
+                <td th:text="${#temporals.format(s.date, 'yyyy-MM-dd')}">2023-12-01</td>
+                <td>
+                  <span class="badge bg-light text-dark border" th:text="${s.shiftType == 'MORNING' ? '上午班' : '下午班'}">上午</span>
+                </td>
+                <td>
+                  <div th:switch="${s.status.name()}">
+                    <span th:case="'NORMAL'" class="badge status-normal">正常出诊</span>
+                    <span th:case="'LEAVE_PENDING'" class="badge status-pending">申请请假中</span>
+                    <span th:case="'LEAVE_APPROVED'" class="badge status-leave">已停诊(请假)</span>
+                  </div>
+                </td>
+                <td th:text="${s.bookedCount + ' / ' + s.maxCount}">0/20</td>
+                <td>
+                  <button class="btn btn-sm btn-link text-danger" th:if="${s.status.name() == 'NORMAL'}">取消</button>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+        <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+          <h2 class="text-primary"><i class="fas fa-user-clock me-2"></i>我的工作排班</h2>
+          <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#leaveModal">
+            <i class="fas fa-coffee me-2"></i>申请调休/请假
+          </button>
+        </div>
+
+        <div class="alert alert-info border-0 shadow-sm">
+          <i class="fas fa-info-circle me-2"></i>温馨提示：请假申请提交后需等待管理员审批，审批通过后系统将自动停止该时段的预约挂号。
+        </div>
+
+        <div class="row g-4">
+          <div class="col-md-4 col-lg-3" th:each="s : ${schedules}">
+            <div class="card h-100 shadow-sm border-0"
+                 th:classappend="${s.status.name() == 'LEAVE_APPROVED' ? 'opacity-50' : ''}">
+              <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold" th:text="${#temporals.format(s.date, 'MM月dd日')}">12-01</span>
+                <span class="badge"
+                      th:classappend="${s.shiftType == 'MORNING' ? 'bg-primary' : 'bg-info'}"
+                      th:text="${s.shiftType == 'MORNING' ? '上午' : '下午'}">上午</span>
+              </div>
+              <div class="card-body text-center">
+                <h3 class="mb-0" th:text="${s.bookedCount}">5</h3>
+                <small class="text-muted">当前预约人数</small>
+                <div class="mt-3">
+                  <span th:if="${s.status.name() == 'NORMAL'}" class="badge bg-success">工作状态</span>
+                  <span th:if="${s.status.name() == 'LEAVE_PENDING'}" class="badge bg-warning text-dark">审批中...</span>
+                  <span th:if="${s.status.name() == 'LEAVE_APPROVED'}" class="badge bg-danger">已请假</span>
+                </div>
+              </div>
+              <div class="card-footer bg-white text-center">
+                <a th:href="@{/appointment/manage}" class="btn btn-sm btn-outline-primary w-100"
+                   th:if="${s.status.name() == 'NORMAL'}">查看患者名单</a>
+                <button class="btn btn-sm btn-secondary w-100" disabled
+                        th:if="${s.status.name() != 'NORMAL'}">不可操作</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 text-center py-5" th:if="${#lists.isEmpty(schedules)}">
+            <p class="text-muted">暂无排班记录，请联系管理员分配。</p>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="addScheduleModal" tabindex="-1" th:if="${session.currentUser.role.name() == 'ADMIN'}">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">分配医生排班</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addForm">
+          <div class="mb-3">
+            <label class="form-label">选择医生</label>
+            <select class="form-select" id="doctorSelect">
+              <option th:each="d : ${doctors}" th:value="${d.id}" th:text="${d.realName}">张医生</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">工作日期</label>
+            <input type="date" class="form-control" id="workDate">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">班次时段</label>
+            <select class="form-select" id="shiftType">
+              <option value="MORNING">上午 (08:00 - 12:00)</option>
+              <option value="AFTERNOON">下午 (14:00 - 18:00)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">最大接诊人数</label>
+            <input type="number" class="form-control" id="maxCount" value="20">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-dark" onclick="submitSchedule()">确认分配</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="leaveModal" tabindex="-1" th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">申请请假</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="leaveForm">
+          <div class="mb-3">
+            <label class="form-label">选择要请假的排班</label>
+            <select class="form-select" id="leaveScheduleId">
+              <option th:each="s : ${schedules}"
+                      th:if="${s.status.name() == 'NORMAL'}"
+                      th:value="${s.id}"
+                      th:text="${#temporals.format(s.date, 'MM月dd日') + ' ' + (s.shiftType == 'MORNING' ? '上午' : '下午')}">
+              </option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">请假原因</label>
+            <textarea class="form-control" id="leaveReason" rows="3" placeholder="因病/私事..."></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-warning" onclick="submitLeave()">提交申请</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script th:inline="javascript">
+  const API_BASE = /*[[@{/api/schedule}]]*/ '/api/schedule';
+
+  // 管理员：提交排班
+  function submitSchedule() {
+    const data = {
+      doctor: { id: document.getElementById('doctorSelect').value },
+      date: document.getElementById('workDate').value,
+      shiftType: document.getElementById('shiftType').value,
+      maxCount: document.getElementById('maxCount').value
+    };
+
+    fetch(API_BASE + '/add', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    }).then(res => {
+      if(res.ok) { alert('分配成功！'); location.reload(); }
+      else alert('分配失败，可能该时段已有排班');
+    });
+  }
+
+  // 医生：提交请假
+  function submitLeave() {
+    const sid = document.getElementById('leaveScheduleId').value;
+    const reason = document.getElementById('leaveReason').value;
+    if(!sid) { alert('没有可请假的排班'); return; }
+
+    fetch(API_BASE + '/leave', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ scheduleId: sid, reason: reason })
+    }).then(res => {
+      if(res.ok) { alert('申请已提交，请等待审批'); location.reload(); }
+      else alert('提交失败');
+    });
+  }
+
+  // 管理员：批准请假
+  function approveLeave(id) {
+    if(!confirm('确定批准？系统将尝试为受影响的患者重新分配医生。')) return;
+    fetch(API_BASE + '/approve-leave/' + id, { method: 'POST' })
+            .then(res => {
+              if(res.ok) { alert('已批准并处理'); location.reload(); }
+              else alert('操作失败');
+            });
+  }
+
+  // 管理员：驳回请假
+  function rejectLeave(id) {
+    if(!confirm('确定驳回该请假申请？')) return;
+    fetch(API_BASE + '/reject-leave/' + id, { method: 'POST' })
+            .then(res => {
+              if(res.ok) { alert('已驳回'); location.reload(); }
+              else alert('操作失败');
+            });
+  }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

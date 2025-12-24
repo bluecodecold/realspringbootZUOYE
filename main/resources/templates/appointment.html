@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>预约挂号 - 医疗管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .sidebar .nav-link {
+            color: rgba(255, 255, 255, 0.8);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 5px 10px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .doctor-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+        }
+        .doctor-card:hover {
+            transform: translateY(-5px);
+        }
+        .time-slot {
+            background: #e9ecef;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .time-slot:hover {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        .time-slot.selected {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        .time-slot.disabled {
+            background: #f8f9fa;
+            color: #6c757d;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .department-btn {
+            background: white;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .department-btn:hover,
+        .department-btn.active {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <h4 class="text-white text-center mb-4">患者门户</h4>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/patient/dashboard">
+                                <i class="fas fa-tachometer-alt me-2"></i>
+                                仪表板
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/user/profile">
+                                <i class="fas fa-user me-2"></i>
+                                个人信息
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/appointment">
+                                <i class="fas fa-calendar-check me-2"></i>
+                                预约挂号
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/medical-record">
+                                <i class="fas fa-file-medical me-2"></i>
+                                我的病历
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/prescription">
+                                <i class="fas fa-pills me-2"></i>
+                                我的药方
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/announcement">
+                                <i class="fas fa-bullhorn me-2"></i>
+                                医院公告
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/health-tip">
+                                <i class="fas fa-heartbeat me-2"></i>
+                                健康常识
+                            </a>
+                        </li>
+                        <li class="nav-item mt-3">
+                            <a class="nav-link text-danger" href="/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>
+                                退出登录
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- 主内容区 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">预约挂号</h1>
+                </div>
+
+                <!-- 预约步骤指示器 -->
+                <div class="mb-4">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <ul class="nav nav-pills nav-justified">
+                                <li class="nav-item">
+                                    <a class="nav-link active" href="#" onclick="showStep(1)">
+                                        <i class="fas fa-hospital me-2"></i>选择科室
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" onclick="showStep(2)">
+                                        <i class="fas fa-user-md me-2"></i>选择医生
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" onclick="showStep(3)">
+                                        <i class="fas fa-calendar me-2"></i>选择时间
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#" onclick="showStep(4)">
+                                        <i class="fas fa-edit me-2"></i>填写信息
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 步骤1: 选择科室 -->
+                <div id="step1" class="step-content">
+                    <h4 class="mb-4">选择科室</h4>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '内科')">
+                                <i class="fas fa-heartbeat fa-2x mb-2"></i>
+                                <h6>内科</h6>
+                                <small class="text-muted">心血管、消化、呼吸</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '外科')">
+                                <i class="fas fa-user-nurse fa-2x mb-2"></i>
+                                <h6>外科</h6>
+                                <small class="text-muted">普外、骨科、神经外科</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '儿科')">
+                                <i class="fas fa-baby fa-2x mb-2"></i>
+                                <h6>儿科</h6>
+                                <small class="text-muted">儿童常见疾病</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '妇科')">
+                                <i class="fas fa-female fa-2x mb-2"></i>
+                                <h6>妇科</h6>
+                                <small class="text-muted">妇产、生殖健康</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '眼科')">
+                                <i class="fas fa-eye fa-2x mb-2"></i>
+                                <h6>眼科</h6>
+                                <small class="text-muted">眼疾、视力检查</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '耳鼻喉科')">
+                                <i class="fas fa-head-side fa-2x mb-2"></i>
+                                <h6>耳鼻喉科</h6>
+                                <small class="text-muted">耳鼻喉疾病</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '皮肤科')">
+                                <i class="fas fa-hand-paper fa-2x mb-2"></i>
+                                <h6>皮肤科</h6>
+                                <small class="text-muted">皮肤病、美容</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="department-btn" onclick="selectDepartment(this, '中医科')">
+                                <i class="fas fa-yin-yang fa-2x mb-2"></i>
+                                <h6>中医科</h6>
+                                <small class="text-muted">中医、针灸</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 步骤2: 选择医生 -->
+                <div id="step2" class="step-content" style="display:none;">
+                    <h4 class="mb-4">选择医生 - <span id="selectedDepartment"></span></h4>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="doctor-card">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <img src="https://via.placeholder.com/80x80" class="rounded-circle" alt="医生头像">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <h6>张医生</h6>
+                                        <p class="text-muted small mb-1">主任医师 · 20年经验</p>
+                                        <p class="text-muted small mb-2">擅长心血管疾病治疗</p>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <small class="text-success">可预约</small>
+                                            <button class="btn btn-sm btn-primary" onclick="selectDoctor(this, '张医生')">选择</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="doctor-card">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <img src="https://via.placeholder.com/80x80" class="rounded-circle" alt="医生头像">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <h6>李医生</h6>
+                                        <p class="text-muted small mb-1">副主任医师 · 15年经验</p>
+                                        <p class="text-muted small mb-2">擅长消化系统疾病</p>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <small class="text-success">可预约</small>
+                                            <button class="btn btn-sm btn-primary" onclick="selectDoctor(this, '李医生')">选择</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="doctor-card">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <img src="https://via.placeholder.com/80x80" class="rounded-circle" alt="医生头像">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <h6>王医生</h6>
+                                        <p class="text-muted small mb-1">主治医师 · 10年经验</p>
+                                        <p class="text-muted small mb-2">擅长呼吸系统疾病</p>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <small class="text-warning">号源紧张</small>
+                                            <button class="btn btn-sm btn-primary" onclick="selectDoctor(this, '王医生')">选择</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-secondary mt-3" onclick="showStep(1)">返回上一步</button>
+                </div>
+
+                <!-- 步骤3: 选择时间 -->
+                <div id="step3" class="step-content" style="display:none;">
+                    <h4 class="mb-4">选择预约时间 - <span id="selectedDoctor"></span></h4>
+                    
+                    <!-- 日期选择 -->
+                    <div class="mb-4">
+                        <h6>选择日期</h6>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectDate(this, '2024-01-16')">
+                                    <div>01-16</div>
+                                    <small>周二</small>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectDate(this, '2024-01-17')">
+                                    <div>01-17</div>
+                                    <small>周三</small>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectDate(this, '2024-01-18')">
+                                    <div>01-18</div>
+                                    <small>周四</small>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot disabled">
+                                    <div>01-19</div>
+                                    <small>周五</small>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectDate(this, '2024-01-20')">
+                                    <div>01-20</div>
+                                    <small>周六</small>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectDate(this, '2024-01-21')">
+                                    <div>01-21</div>
+                                    <small>周日</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 时间段选择 -->
+                    <div class="mb-4">
+                        <h6>选择时间段</h6>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '08:00')">
+                                    08:00
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot disabled">
+                                    08:30
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '09:00')">
+                                    09:00
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '09:30')">
+                                    09:30
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '10:00')">
+                                    10:00
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot disabled">
+                                    10:30
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '11:00')">
+                                    11:00
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="time-slot" onclick="selectTime(this, '11:30')">
+                                    11:30
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-outline-secondary mt-3" onclick="showStep(2)">返回上一步</button>
+                </div>
+
+                <!-- 步骤4: 填写信息 -->
+                <div id="step4" class="step-content" style="display:none;">
+                    <h4 class="mb-4">填写预约信息</h4>
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title mb-4">预约信息确认</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">科室</label>
+                                        <input type="text" class="form-control" id="confirmDepartment" readonly>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">医生</label>
+                                        <input type="text" class="form-control" id="confirmDoctor" readonly>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">预约时间</label>
+                                        <input type="text" class="form-control" id="confirmDateTime" readonly>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">症状描述</label>
+                                        <textarea class="form-control" rows="4" placeholder="请简单描述您的症状或不适..."></textarea>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">联系电话</label>
+                                        <input type="tel" class="form-control" th:value="${session.currentUser?.phone}" placeholder="请输入联系电话">
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="agreeTerms">
+                                            <label class="form-check-label" for="agreeTerms">
+                                                我已阅读并同意医院的相关规定
+                                            </label>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="d-flex justify-content-between">
+                                        <button class="btn btn-outline-secondary" onclick="showStep(3)">返回上一步</button>
+                                        <button class="btn btn-primary" onclick="submitAppointment()">确认预约</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title mb-3">注意事项</h6>
+                                    <ul class="list-unstyled">
+                                        <li class="mb-2">
+                                            <i class="fas fa-info-circle text-primary me-2"></i>
+                                            请提前15分钟到达医院
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="fas fa-info-circle text-primary me-2"></i>
+                                            携带身份证和医保卡
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="fas fa-info-circle text-primary me-2"></i>
+                                            如需取消请提前2小时
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="fas fa-info-circle text-primary me-2"></i>
+                                            预约费用将自动扣除
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let appointmentData = {
+            department: '',
+            doctor: '',
+            date: '',
+            time: ''
+        };
+
+        function showStep(step) {
+            // 隐藏所有步骤
+            document.querySelectorAll('.step-content').forEach(el => el.style.display = 'none');
+            
+            // 更新导航栏状态
+            document.querySelectorAll('.nav-pills .nav-link').forEach((el, index) => {
+                el.classList.remove('active');
+                if (index === step - 1) {
+                    el.classList.add('active');
+                }
+            });
+            
+            // 显示当前步骤
+            document.getElementById(`step${step}`).style.display = 'block';
+        }
+
+        function selectDepartment(element, department) {
+            document.querySelectorAll('.department-btn').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            appointmentData.department = department;
+            
+            setTimeout(() => {
+                document.getElementById('selectedDepartment').textContent = department;
+                showStep(2);
+            }, 300);
+        }
+
+        function selectDoctor(element, doctor) {
+            document.querySelectorAll('.doctor-card button').forEach(el => el.textContent = '选择');
+            element.textContent = '已选择';
+            appointmentData.doctor = doctor;
+            
+            setTimeout(() => {
+                document.getElementById('selectedDoctor').textContent = doctor;
+                showStep(3);
+            }, 300);
+        }
+
+        function selectDate(element, date) {
+            if (element.classList.contains('disabled')) return;
+            
+            document.querySelectorAll('#step3 .time-slot:first-child .row .time-slot').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+            appointmentData.date = date;
+        }
+
+        function selectTime(element, time) {
+            if (element.classList.contains('disabled')) return;
+            
+            document.querySelectorAll('#step3 .time-slot:last-child .row .time-slot').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+            appointmentData.time = time;
+            
+            // 如果日期和时间都已选择，进入下一步
+            if (appointmentData.date && appointmentData.time) {
+                setTimeout(() => {
+                    document.getElementById('confirmDepartment').value = appointmentData.department;
+                    document.getElementById('confirmDoctor').value = appointmentData.doctor;
+                    document.getElementById('confirmDateTime').value = appointmentData.date + ' ' + appointmentData.time;
+                    showStep(4);
+                }, 300);
+            }
+        }
+
+        function submitAppointment() {
+            if (!document.getElementById('agreeTerms').checked) {
+                alert('请同意医院相关规定');
+                return;
+            }
+            
+            // 这里应该调用后端API提交预约
+            alert('预约成功！请按时到院就诊。');
+            setTimeout(() => {
+                location.href = '/patient/dashboard';
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

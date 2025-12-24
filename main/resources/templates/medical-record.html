@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的病历 - 医疗管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .sidebar .nav-link {
+            color: rgba(255, 255, 255, 0.8);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 5px 10px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .record-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+        }
+        .record-card:hover {
+            transform: translateY(-5px);
+        }
+        .record-header {
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 15px;
+            margin-bottom: 15px;
+        }
+        .record-meta {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        .record-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .status-shared {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+        .status-private {
+            background: #fff3e0;
+            color: #ef6c00;
+        }
+        .btn-share {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+        .btn-share:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <h4 class="text-white text-center mb-4">患者门户</h4>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/patient/dashboard">
+                                <i class="fas fa-tachometer-alt me-2"></i>
+                                仪表板
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/user/profile">
+                                <i class="fas fa-user me-2"></i>
+                                个人信息
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/appointment">
+                                <i class="fas fa-calendar-check me-2"></i>
+                                预约挂号
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/medical-record">
+                                <i class="fas fa-file-medical me-2"></i>
+                                我的病历
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/prescription">
+                                <i class="fas fa-pills me-2"></i>
+                                我的药方
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/announcement">
+                                <i class="fas fa-bullhorn me-2"></i>
+                                医院公告
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/health-tip">
+                                <i class="fas fa-heartbeat me-2"></i>
+                                健康常识
+                            </a>
+                        </li>
+                        <li class="nav-item mt-3">
+                            <a class="nav-link text-danger" href="/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>
+                                退出登录
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- 主内容区 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">我的病历</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportRecords()">
+                                <i class="fas fa-download me-1"></i>导出病历
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 筛选条件 -->
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <select class="form-control" id="departmentFilter" onchange="filterRecords()">
+                                            <option value="">所有科室</option>
+                                            <option value="内科">内科</option>
+                                            <option value="外科">外科</option>
+                                            <option value="儿科">儿科</option>
+                                            <option value="妇科">妇科</option>
+                                            <option value="眼科">眼科</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select class="form-control" id="statusFilter" onchange="filterRecords()">
+                                            <option value="">所有状态</option>
+                                            <option value="shared">已共享</option>
+                                            <option value="private">私密</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="searchInput" placeholder="搜索病历...">
+                                            <button class="btn btn-outline-secondary" type="button" onclick="searchRecords()">
+                                                <i class="fas fa-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 病历列表 -->
+                <div class="row">
+                    <div class="col-md-12">
+                        <!-- 最新病历 -->
+                        <div class="record-card">
+                            <div class="record-header">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h5 class="mb-2">
+                                            <i class="fas fa-file-medical text-primary me-2"></i>
+                                            感冒发热病历
+                                        </h5>
+                                        <div class="record-meta">
+                                            <i class="fas fa-hospital me-2"></i>内科 · 张医生
+                                            <i class="fas fa-calendar me-2 ms-3"></i>2024-01-15
+                                            <i class="fas fa-hashtag me-2 ms-3"></i>病历号: MR20240115001
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="record-status status-private">私密</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="record-content">
+                                <h6 class="mb-3">主诉</h6>
+                                <p class="mb-3">患者因头痛、发热2天就诊，体温最高38.5℃，伴有咳嗽、流涕症状。</p>
+                                
+                                <h6 class="mb-3">检查结果</h6>
+                                <ul class="mb-3">
+                                    <li>体温：38.2℃</li>
+                                    <li>血压：120/80 mmHg</li>
+                                    <li>心率：85次/分</li>
+                                    <li>血常规：白细胞计数正常</li>
+                                </ul>
+                                
+                                <h6 class="mb-3">诊断</h6>
+                                <p class="mb-3">上呼吸道感染（病毒性感冒）</p>
+                                
+                                <h6 class="mb-3">治疗方案</h6>
+                                <ul class="mb-3">
+                                    <li>多休息，多饮水</li>
+                                    <li>对症治疗：退烧药物</li>
+                                    <li>注意保暖，避免着凉</li>
+                                </ul>
+                                
+                                <div class="d-flex justify-content-between align-items-center mt-4">
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary me-2" onclick="viewRecordDetail(1)">
+                                            <i class="fas fa-eye me-1"></i>查看详情
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary me-2" onclick="shareRecord(1)">
+                                            <i class="fas fa-share me-1"></i>共享
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info me-2" onclick="printRecord(1)">
+                                            <i class="fas fa-print me-1"></i>打印
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-warning" onclick="downloadRecord(1)">
+                                            <i class="fas fa-download me-1"></i>下载
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock me-1"></i>最后更新: 2024-01-15 14:30
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 之前病历 -->
+                        <div class="record-card">
+                            <div class="record-header">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h5 class="mb-2">
+                                            <i class="fas fa-file-medical text-success me-2"></i>
+                                            体检报告
+                                        </h5>
+                                        <div class="record-meta">
+                                            <i class="fas fa-hospital me-2"></i>体检中心 · 李医生
+                                            <i class="fas fa-calendar me-2 ms-3"></i>2024-01-10
+                                            <i class="fas fa-hashtag me-2 ms-3"></i>病历号: MR20240110001
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="record-status status-shared">已共享</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="record-content">
+                                <h6 class="mb-3">体检项目</h6>
+                                <p class="mb-3">年度常规体检，包括血常规、尿常规、肝功能、肾功能、心电图、胸片等检查。</p>
+                                
+                                <h6 class="mb-3">主要检查结果</h6>
+                                <ul class="mb-3">
+                                    <li>血常规：各项指标正常</li>
+                                    <li>肝功能：正常</li>
+                                    <li>肾功能：正常</li>
+                                    <li>心电图：正常窦性心律</li>
+                                    <li>胸片：心肺未见明显异常</li>
+                                </ul>
+                                
+                                <h6 class="mb-3">健康建议</h6>
+                                <ul class="mb-3">
+                                    <li>保持良好的作息习惯</li>
+                                    <li>适量运动，增强体质</li>
+                                    <li>定期复查血压</li>
+                                </ul>
+                                
+                                <div class="d-flex justify-content-between align-items-center mt-4">
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary me-2" onclick="viewRecordDetail(2)">
+                                            <i class="fas fa-eye me-1"></i>查看详情
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info me-2" onclick="printRecord(2)">
+                                            <i class="fas fa-print me-1"></i>打印
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-warning" onclick="downloadRecord(2)">
+                                            <i class="fas fa-download me-1"></i>下载
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock me-1"></i>最后更新: 2024-01-10 16:45
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="record-card">
+                            <div class="record-header">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h5 class="mb-2">
+                                            <i class="fas fa-file-medical text-warning me-2"></i>
+                                            外伤处理记录
+                                        </h5>
+                                        <div class="record-meta">
+                                            <i class="fas fa-hospital me-2"></i>外科 · 王医生
+                                            <i class="fas fa-calendar me-2 ms-3"></i>2023-12-28
+                                            <i class="fas fa-hashtag me-2 ms-3"></i>病历号: MR20231228001
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span class="record-status status-private">私密</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="record-content">
+                                <h6 class="mb-3">外伤描述</h6>
+                                <p class="mb-3">患者因不慎摔倒导致左膝部擦伤，创面约3×2cm，少量渗血。</p>
+                                
+                                <h6 class="mb-3">处理过程</h6>
+                                <ul class="mb-3">
+                                    <li>清创消毒：用生理盐水冲洗创面，碘伏消毒</li>
+                                    <li>包扎固定：无菌纱布覆盖，弹性绷带包扎</li>
+                                    <li>预防破伤风：破伤风抗毒素注射</li>
+                                </ul>
+                                
+                                <h6 class="mb-3">医嘱</h6>
+                                <ul class="mb-3">
+                                    <li>保持创面清洁干燥</li>
+                                    <li>每日换药一次</li>
+                                    <li>避免剧烈运动</li>
+                                    <li>如出现红肿热痛应及时就医</li>
+                                </ul>
+                                
+                                <div class="d-flex justify-content-between align-items-center mt-4">
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary me-2" onclick="viewRecordDetail(3)">
+                                            <i class="fas fa-eye me-1"></i>查看详情
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-secondary me-2" onclick="shareRecord(3)">
+                                            <i class="fas fa-share me-1"></i>共享
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info me-2" onclick="printRecord(3)">
+                                            <i class="fas fa-print me-1"></i>打印
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-warning" onclick="downloadRecord(3)">
+                                            <i class="fas fa-download me-1"></i>下载
+                                        </button>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock me-1"></i>最后更新: 2023-12-28 10:15
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 共享病历按钮 -->
+    <button class="btn-share" onclick="showShareModal()" title="共享病历">
+        <i class="fas fa-share"></i>
+    </button>
+
+    <!-- 病历详情模态框 -->
+    <div class="modal fade" id="recordModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="recordModalTitle">病历详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="recordModalBody">
+                    <!-- 病历详细内容 -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="btn btn-primary" onclick="printRecord()">
+                        <i class="fas fa-print me-1"></i>打印
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共享病历模态框 -->
+    <div class="modal fade" id="shareModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">共享病历</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="shareForm">
+                        <div class="mb-3">
+                            <label for="shareTarget" class="form-label">选择共享对象</label>
+                            <select class="form-control" id="shareTarget">
+                                <option value="">请选择</option>
+                                <option value="doctor">医生</option>
+                                <option value="hospital">医院</option>
+                                <option value="family">家属</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="shareTargetId" class="form-label">目标对象</label>
+                            <input type="text" class="form-control" id="shareTargetId" placeholder="请输入医生ID或家属姓名">
+                        </div>
+                        <div class="mb-3">
+                            <label for="sharePermission" class="form-label">共享权限</label>
+                            <select class="form-control" id="sharePermission">
+                                <option value="read">只读</option>
+                                <option value="comment">可评论</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="shareExpiry" class="form-label">有效期</label>
+                            <select class="form-control" id="shareExpiry">
+                                <option value="1">1天</option>
+                                <option value="7">7天</option>
+                                <option value="30">30天</option>
+                                <option value="permanent">永久</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="confirmShare()">确认共享</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function viewRecordDetail(id) {
+            // 这里应该根据ID从后端获取病历详情
+            const modal = new bootstrap.Modal(document.getElementById('recordModal'));
+            document.getElementById('recordModalTitle').textContent = '感冒发热病历 - 详细信息';
+            document.getElementById('recordModalBody').innerHTML = `
+                <div class="record-detail">
+                    <div class="mb-4">
+                        <h6>基本信息</h6>
+                        <table class="table table-borderless">
+                            <tr><td><strong>病历号：</strong></td><td>MR20240115001</td></tr>
+                            <tr><td><strong>患者姓名：</strong></td><td>张三</td></tr>
+                            <tr><td><strong>性别：</strong></td><td>男</td></tr>
+                            <tr><td><strong>年龄：</strong></td><td>35岁</td></tr>
+                            <tr><td><strong>就诊日期：</strong></td><td>2024-01-15</td></tr>
+                            <tr><td><strong>就诊科室：</strong></td><td>内科</td></tr>
+                            <tr><td><strong>主治医生：</strong></td><td>张医生</td></tr>
+                        </table>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>主诉</h6>
+                        <p>患者因头痛、发热2天就诊，体温最高38.5℃，伴有咳嗽、流涕症状。</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>现病史</h6>
+                        <p>患者2天前无明显诱因出现头痛、发热症状，自测体温最高38.5℃，伴有轻微咳嗽、流涕，无呕吐、腹泻等症状。自行服用退烧药物效果不佳，为求进一步诊治来院就诊。</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>体格检查</h6>
+                        <table class="table table-borderless">
+                            <tr><td><strong>体温：</strong></td><td>38.2℃</td></tr>
+                            <tr><td><strong>脉搏：</strong></td><td>85次/分</td></tr>
+                            <tr><td><strong>呼吸：</strong></td><td>20次/分</td></tr>
+                            <tr><td><strong>血压：</strong></td><td>120/80 mmHg</td></tr>
+                            <tr><td><strong>咽部：</strong></td><td>充血，扁桃体不大</td></tr>
+                            <tr><td><strong>肺部听诊：</strong></td><td>呼吸音清晰，无干湿性啰音</td></tr>
+                        </table>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>辅助检查</h6>
+                        <p>血常规：白细胞计数 6.8×10^9/L，中性粒细胞 65%，淋巴细胞 30%</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>诊断</h6>
+                        <p>上呼吸道感染（病毒性感冒）</p>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>治疗方案</h6>
+                        <ol>
+                            <li>对乙酰氨基酚片 0.5g 口服，体温超过38.5℃时使用</li>
+                            <li>板蓝根颗粒 10g 口服，每日3次</li>
+                            <li>多休息，多饮水</li>
+                            <li>注意保暖，避免着凉</li>
+                        </ol>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>医嘱</h6>
+                        <ul>
+                            <li>如体温持续超过39℃或症状加重，请及时就医</li>
+                            <li>3天后复诊</li>
+                            <li>注意个人卫生，避免传染给他人</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <h6>医生签名</h6>
+                        <p>张医生</p>
+                    </div>
+                </div>
+            `;
+            modal.show();
+        }
+
+        function shareRecord(id) {
+            const modal = new bootstrap.Modal(document.getElementById('shareModal'));
+            modal.show();
+        }
+
+        function showShareModal() {
+            const modal = new bootstrap.Modal(document.getElementById('shareModal'));
+            modal.show();
+        }
+
+        function confirmShare() {
+            const target = document.getElementById('shareTarget').value;
+            const targetId = document.getElementById('shareTargetId').value;
+            const permission = document.getElementById('sharePermission').value;
+            const expiry = document.getElementById('shareExpiry').value;
+            
+            if (!target || !targetId) {
+                alert('请填写完整的共享信息');
+                return;
+            }
+            
+            // 这里应该调用后端API进行病历共享
+            alert('病历共享成功！');
+            bootstrap.Modal.getInstance(document.getElementById('shareModal')).hide();
+            document.getElementById('shareForm').reset();
+            
+            // 刷新页面显示
+            location.reload();
+        }
+
+        function printRecord(id) {
+            window.print();
+        }
+
+        function downloadRecord(id) {
+            // 这里应该调用后端API下载病历
+            alert('病历下载中...');
+        }
+
+        function exportRecords() {
+            if (confirm('确定要导出所有病历吗？')) {
+                // 这里应该调用后端API导出病历
+                alert('病历导出成功！');
+            }
+        }
+
+        function filterRecords() {
+            const department = document.getElementById('departmentFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            
+            // 这里应该调用后端API进行筛选
+            console.log('筛选条件：', { department, status });
+            alert('筛选功能开发中...');
+        }
+
+        function searchRecords() {
+            const keyword = document.getElementById('searchInput').value;
+            if (!keyword.trim()) {
+                alert('请输入搜索关键词');
+                return;
+            }
+            
+            // 这里应该调用后端API进行搜索
+            console.log('搜索关键词：', keyword);
+            alert('搜索功能开发中...');
+        }
+
+        // 键盘快捷键支持
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchRecords();
+            }
+        });
+    </script>
+</body>
+</html>

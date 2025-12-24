@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>患者个人中心 - 医疗管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.9); padding: 15px 20px; margin: 5px 10px; border-radius: 8px; }
+    .sidebar .nav-link.active { background: rgba(255,255,255,0.25); color: white; font-weight: bold; }
+    /* 🎨 角色专属主题色 */
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+    .profile-card-header { background: linear-gradient(to right, #11998e, #38ef7d); color: white; padding: 2rem; border-radius: 10px 10px 0 0; }
+    .avatar-circle { width: 90px; height: 90px; background-color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: #11998e; margin-bottom: -45px; border: 4px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse theme-patient">
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4"><i class="fas fa-heartbeat me-2"></i>康复中心</h4>
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+          <li class="nav-item"><a class="nav-link" href="/appointment"><i class="fas fa-calendar-plus me-2"></i>预约挂号</a></li>
+          <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-notes-medical me-2"></i>我的预约</a></li>
+          <li class="nav-item"><a class="nav-link" href="/medical-record"><i class="fas fa-file-prescription me-2"></i>我的病历</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/patient/profile"><i class="fas fa-user-circle me-2"></i>个人档案</a></li>
+          <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>医院公告</a></li>
+          <li class="nav-item"><a class="nav-link" href="/health-tip"><i class="fas fa-heartbeat me-2"></i>健康常识</a></li>
+          <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <div class="card shadow border-0 mb-4">
+            <div class="profile-card-header text-center d-flex flex-column align-items-center">
+              <h3 class="mt-1">我的健康档案</h3>
+              <p class="opacity-75">完善信息以便医生更好地联系您</p>
+              <div class="avatar-circle">
+                <i class="fas fa-user-injured"></i>
+              </div>
+            </div>
+
+            <div class="card-body pt-5 mt-4">
+              <form id="patientProfileForm">
+                <input type="hidden" id="userId" th:value="${user.id}">
+
+                <div class="row g-3">
+                  <div class="col-12 text-center mb-3">
+                    <span class="badge bg-success rounded-pill px-3 py-2">身份：患者 (Patient)</span>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label text-muted small">登录账号</label>
+                    <input type="text" class="form-control bg-light" th:value="${user.username}" readonly>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold">真实姓名</label>
+                    <input type="text" class="form-control" id="realName" th:value="${user.realName}" placeholder="请输入您的真实姓名">
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold">联系电话</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-phone"></i></span>
+                      <input type="text" class="form-control" id="phone" th:value="${user.phone}" placeholder="用于接收预约通知">
+                    </div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold">电子邮箱</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                      <input type="email" class="form-control" id="email" th:value="${user.email}">
+                    </div>
+                  </div>
+
+                  <div class="col-12 mt-4">
+                    <div class="alert alert-info border-0 d-flex align-items-center" role="alert">
+                      <i class="fas fa-info-circle me-3 fa-lg"></i>
+                      <div>
+                        <strong>温馨提示：</strong>
+                        修改真实姓名或电话后，您未来的预约单将自动应用新的联系方式。
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex justify-content-between align-items-center">
+                  <button type="button" class="btn btn-outline-secondary" onclick="history.back()">返回</button>
+                  <button type="button" class="btn btn-success px-5" onclick="updateProfile()">
+                    <i class="fas fa-save me-2"></i> 保存档案
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function updateProfile() {
+    const id = document.getElementById('userId').value;
+    const realName = document.getElementById('realName').value;
+    const phone = document.getElementById('phone').value;
+    const email = document.getElementById('email').value;
+
+    if(!realName || !phone) {
+      alert('真实姓名和电话不能为空，方便医生联系您！');
+      return;
+    }
+
+    const data = {
+      id: id,
+      realName: realName,
+      phone: phone,
+      email: email
+    };
+
+    // 复用后端的更新接口
+    fetch('/api/users/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(res => {
+      if(res.ok) {
+        alert('✅ 档案更新成功！');
+        location.reload();
+      } else {
+        alert('❌ 更新失败，请检查网络或稍后重试');
+      }
+    });
+  }
+</script>
+</body>
+</html>

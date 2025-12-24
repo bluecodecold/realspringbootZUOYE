@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>健康常识 - 医疗管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255, 255, 255, 0.8); padding: 15px 20px; border-radius: 8px; margin: 5px 10px; transition: all 0.3s; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255, 255, 255, 0.2); color: white; }
+    /* 🎨 角色专属主题色 */
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+    .main-content { background: #f8f9fa; min-height: 100vh; }
+    .health-tip-card { background: white; border-radius: 15px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08); transition: transform 0.3s; height: 100%; }
+    .health-tip-card:hover { transform: translateY(-5px); }
+    .health-tip-image { height: 200px; object-fit: cover; width: 100%; background-color: #eee; } /* 加个背景色防止没图时太丑 */
+    /* 渐变封面备用，按序轮换 */
+    .grad-1 { background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%); }
+    .grad-2 { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); }
+    .grad-3 { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); }
+    .grad-4 { background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%); }
+    .grad-5 { background: linear-gradient(135deg, #fda085 0%, #f6d365 100%); }
+    .grad-6 { background: linear-gradient(135deg, #5ee7df 0%, #b490ca 100%); }
+    .health-tip-content { padding: 25px; }
+    .category-tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; margin-right: 8px; background: #e3f2fd; color: #1565c0; }
+    .read-time { color: #6c757d; font-size: 0.9rem; }
+    .btn-create { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: white; font-size: 24px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); transition: all 0.3s; z-index: 1000; }
+    .btn-create:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); }
+    /* 限制内容显示行数 */
+    .content-preview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse"
+         th:classappend="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? 'theme-patient' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? 'theme-doctor' : 'theme-admin')}">
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4">
+          <i th:class="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? 'fas fa-heartbeat' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? 'fas fa-user-md' : 'fas fa-user-shield')} + ' me-2'"></i>
+          <span th:text="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? '康复中心' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? '医生工作台' : '管理控制台')}"></span>
+        </h4>
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+
+          <!-- 患者菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT'}">
+            <li class="nav-item"><a class="nav-link" href="/appointment"><i class="fas fa-calendar-plus me-2"></i>预约挂号</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-notes-medical me-2"></i>我的预约</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record"><i class="fas fa-file-prescription me-2"></i>我的病历</a></li>
+            <li class="nav-item"><a class="nav-link" href="/patient/profile"><i class="fas fa-user-circle me-2"></i>个人档案</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>医院公告</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/health-tip"><i class="fas fa-heartbeat me-2"></i>健康常识</a></li>
+          </th:block>
+
+          <!-- 医生菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'DOCTOR'}">
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-calendar-alt me-2"></i>排班管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-edit me-2"></i>文章发布</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/health-tip"><i class="fas fa-heartbeat me-2"></i>健康常识</a></li>
+          </th:block>
+
+          <!-- 管理员菜单 -->
+          <th:block th:if="${session.currentUser != null && session.currentUser.role.name() == 'ADMIN'}">
+            <li class="nav-item"><a class="nav-link" href="/admin/users"><i class="fas fa-users me-2"></i>用户管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-clock me-2"></i>排班调度</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-heartbeat me-2"></i>健康常识管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/health-tip"><i class="fas fa-heartbeat me-2"></i>健康常识</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/system"><i class="fas fa-cog me-2"></i>系统管理</a></li>
+          </th:block>
+
+          <li class="nav-item mt-3"><a class="nav-link text-warning" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+      <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">健康常识库</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+            <i class="fas fa-sync-alt me-1"></i>刷新
+          </button>
+        </div>
+      </div>
+
+      <div class="row mb-4">
+        <div class="col-md-12">
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline-primary active filter-btn" data-category="all" onclick="filterByCategory('all', this)">
+              <i class="fas fa-list me-1"></i>全部
+            </button>
+            <button class="btn btn-outline-secondary filter-btn" 
+                    th:each="category : ${categories}"
+                    th:data-category="${category}"
+                    th:text="${category}"
+                    th:attr="onclick='filterByCategory(\'' + ${category} + '\', this)'">
+              分类
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4" id="tipsContainer">
+        <div class="col-md-6 col-lg-4 tip-item" 
+             th:each="tip : ${healthTips}"
+             th:data-category="${tip.category != null ? tip.category : '其他'}">
+          <div class="health-tip-card">
+            <div class="health-tip-image"
+                 th:classappend="' grad-' + (${tipStat.index} % 6 + 1)">
+            </div>
+            <div class="health-tip-content">
+              <div class="mb-2">
+                                <span class="category-tag"
+                                      th:text="${tip.category != null ? tip.category : '健康知识'}">
+                                      分类
+                                </span>
+              </div>
+              <h5 class="mb-2 fw-bold" th:text="${tip.title}">标题</h5>
+              <p class="mb-3 text-muted content-preview" th:text="${tip.content}">
+                内容摘要...
+              </p>
+
+              <div class="d-flex justify-content-between align-items-center mt-auto">
+                <small class="text-muted">
+                  <i class="far fa-clock me-1"></i>
+                  <span th:text="${tip.createTime != null ? #temporals.format(tip.createTime, 'MM-dd') : '近期'}">日期</span>
+                </small>
+                <button class="btn btn-sm btn-outline-primary"
+                        th:data-title="${tip.title}"
+                        th:data-content="${tip.content}"
+                        th:data-category="${tip.category}"
+                        onclick="readFullArticle(this)">
+                  阅读全文
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 text-center py-5" th:if="${#lists.isEmpty(healthTips)}">
+          <div class="text-muted">
+            <i class="fas fa-book-open fa-3x mb-3 opacity-50"></i>
+            <p>暂无健康常识文章</p>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<button class="btn-create"
+        th:if="${session.currentUser.role.name() != 'PATIENT'}"
+        onclick="location.href='/health-tip/manage'" title="发布健康常识">
+  <i class="fas fa-plus"></i>
+</button>
+
+<div class="modal fade" id="articleModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="modalTitle">文章标题</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <span class="badge bg-info text-dark" id="modalCategory">分类</span>
+        </div>
+        <div id="modalContent" style="white-space: pre-wrap; line-height: 1.8; color: #333;">
+          文章内容...
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // 筛选功能
+  function filterByCategory(category, btn) {
+    console.log('筛选分类:', category);
+
+    // 归一化分类名称
+    const targetCategory = (category || '').trim();
+
+    // 更新按钮状态
+    document.querySelectorAll('.filter-btn').forEach(button => {
+      button.classList.remove('active', 'btn-primary');
+      if (button.getAttribute('data-category') === 'all') {
+        button.classList.add('btn-outline-primary');
+      } else {
+        button.classList.add('btn-outline-secondary');
+      }
+    });
+
+    // 激活当前按钮
+    const clickedBtn = btn || event.currentTarget || event.target;
+    if (clickedBtn) {
+      clickedBtn.classList.add('active', 'btn-primary');
+      clickedBtn.classList.remove('btn-outline-primary', 'btn-outline-secondary');
+    }
+
+    // 筛选文章
+    const tipItems = document.querySelectorAll('.tip-item');
+    let visibleCount = 0;
+
+    tipItems.forEach(item => {
+      const itemCategory = (item.getAttribute('data-category') || '').trim();
+
+      if (targetCategory === 'all' || itemCategory === targetCategory) {
+        item.style.display = 'block';
+        visibleCount++;
+      } else {
+        item.style.display = 'none';
+      }
+    });
+
+    // 如果没有匹配的文章，显示提示
+    const container = document.getElementById('tipsContainer');
+    let emptyMessage = document.getElementById('emptyMessage');
+
+    if (visibleCount === 0) {
+      if (!emptyMessage && container) {
+        emptyMessage = document.createElement('div');
+        emptyMessage.id = 'emptyMessage';
+        emptyMessage.className = 'col-12 text-center py-5 text-muted';
+        emptyMessage.innerHTML = `
+          <i class="fas fa-search fa-3x mb-3 opacity-25"></i>
+          <p>该分类下暂无健康常识文章</p>
+        `;
+        container.appendChild(emptyMessage);
+      }
+    } else if (emptyMessage) {
+      emptyMessage.remove();
+    }
+
+    console.log('显示 ' + visibleCount + ' 篇文章');
+  }
+  
+  // 接收的参数变成了 btn (按钮元素本身)
+  function readFullArticle(btn) {
+    // 从按钮的 data- 属性里拿数据
+    var title = btn.getAttribute('data-title');
+    var content = btn.getAttribute('data-content');
+    var category = btn.getAttribute('data-category') || '健康知识';
+  
+    // 下面保持不变
+    document.getElementById('modalTitle').innerText = title;
+    document.getElementById('modalContent').innerText = content;
+    document.getElementById('modalCategory').innerText = category;
+  
+    var myModal = new bootstrap.Modal(document.getElementById('articleModal'));
+    myModal.show();
+  }
+</script>
+</body>
+</html>

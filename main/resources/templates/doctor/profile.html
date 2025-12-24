@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>个人中心 - 医疗管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar { min-height: 100vh; transition: all 0.3s; }
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 15px 20px; margin: 5px 10px; border-radius: 8px; }
+        .sidebar .nav-link.active { background: rgba(255,255,255,0.2); color: white; }
+        /* 🎨 角色专属主题色 */
+        .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+        .profile-header { background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%); color: white; padding: 2rem; border-radius: 10px 10px 0 0; }
+        .avatar-circle { width: 100px; height: 100px; background-color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3rem; color: #4facfe; margin-bottom: -50px; border: 5px solid white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+<div class="container-fluid">
+    <div class="row">
+        <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse theme-doctor">
+            <div class="position-sticky pt-3">
+                <h4 class="text-white text-center mb-4"><i class="fas fa-user-md me-2"></i>医生工作台</h4>
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-calendar-alt me-2"></i>排班管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-edit me-2"></i>文章发布</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/doctor/profile"><i class="fas fa-user-circle me-2"></i>个人信息</a></li>
+                    <li class="nav-item mt-3"><a class="nav-link text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+                </ul>
+            </div>
+        </nav>
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+
+            <div class="row justify-content-center">
+                <div class="col-lg-8">
+                    <div class="card shadow border-0 mb-4">
+                        <div class="profile-header text-center d-flex flex-column align-items-center">
+                            <h3 class="mt-2">个人资料</h3>
+                            <p class="opacity-75">管理您的账户信息</p>
+                            <div class="avatar-circle">
+                                <i class="fas fa-user"></i>
+                            </div>
+                        </div>
+                        <div class="card-body pt-5 mt-3">
+                            <form id="profileForm">
+                                <input type="hidden" id="userId" th:value="${user.id}">
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label text-muted">用户名 (不可修改)</label>
+                                        <input type="text" class="form-control" th:value="${user.username}" disabled>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label text-muted">角色</label>
+                                        <input type="text" class="form-control"
+                                               th:value="${user.role.name() == 'PATIENT' ? '患者' : (user.role.name() == 'DOCTOR' ? '医生' : '管理员')}"
+                                               disabled>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">真实姓名</label>
+                                        <input type="text" class="form-control" id="realName" th:value="${user.realName}">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-bold">电话号码</label>
+                                        <input type="text" class="form-control" id="phone" th:value="${user.phone}">
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold">电子邮箱</label>
+                                        <input type="email" class="form-control" id="email" th:value="${user.email}">
+                                    </div>
+                                </div>
+
+                                <hr class="my-4">
+
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-primary px-4" onclick="updateProfile()">
+                                        <i class="fas fa-save me-2"></i> 保存修改
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function updateProfile() {
+        const id = document.getElementById('userId').value;
+        const realName = document.getElementById('realName').value;
+        const phone = document.getElementById('phone').value;
+        const email = document.getElementById('email').value;
+
+        // 构建数据
+        const data = {
+            id: id,
+            realName: realName,
+            phone: phone,
+            email: email
+        };
+
+        // 发送更新请求
+        // 对应的 Controller 必须有 @PutMapping("/api/users/{id}")
+        fetch('/api/users/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        }).then(res => {
+            if(res.ok) {
+                alert('🎉 资料更新成功！');
+                location.reload();
+            } else {
+                alert('❌ 更新失败');
+            }
+        });
+    }
+</script>
+</body>
+</html>

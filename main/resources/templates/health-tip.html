@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>健康常识 - 医疗管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .sidebar .nav-link {
+            color: rgba(255, 255, 255, 0.8);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 5px 10px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .health-tip-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+        }
+        .health-tip-card:hover {
+            transform: translateY(-5px);
+        }
+        .health-tip-image {
+            height: 200px;
+            object-fit: cover;
+            width: 100%;
+        }
+        .health-tip-content {
+            padding: 25px;
+        }
+        .category-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-right: 8px;
+        }
+        .category-nutrition {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+        .category-exercise {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+        .category-disease {
+            background: #fff3e0;
+            color: #ef6c00;
+        }
+        .category-lifestyle {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+        .read-time {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        .featured-tip {
+            border-left: 4px solid #007bff;
+        }
+        .btn-create {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+        .btn-create:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <h4 class="text-white text-center mb-4">
+                        <span th:switch="${session.currentUser?.role}">
+                            <span th:case="'PATIENT'">患者门户</span>
+                            <span th:case="'DOCTOR'">医生工作台</span>
+                            <span th:case="'ADMIN'">管理控制台</span>
+                        </span>
+                    </h4>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" th:href="@{/dashboard}">
+                                <i class="fas fa-tachometer-alt me-2"></i>
+                                仪表板
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/user/profile">
+                                <i class="fas fa-user me-2"></i>
+                                个人信息
+                            </a>
+                        </li>
+                        <li class="nav-item" th:if="${session.currentUser?.role.toString() == 'PATIENT'}">
+                            <a class="nav-link" href="/appointment">
+                                <i class="fas fa-calendar-check me-2"></i>
+                                预约挂号
+                            </a>
+                        </li>
+                        <li class="nav-item" th:if="${session.currentUser?.role.toString() == 'PATIENT'}">
+                            <a class="nav-link" href="/medical-record">
+                                <i class="fas fa-file-medical me-2"></i>
+                                我的病历
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/announcement">
+                                <i class="fas fa-bullhorn me-2"></i>
+                                医院公告
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/health-tip">
+                                <i class="fas fa-heartbeat me-2"></i>
+                                健康常识
+                            </a>
+                        </li>
+                        <li class="nav-item" th:if="${session.currentUser?.role.toString() == 'ADMIN'}">
+                            <a class="nav-link" href="/health-tip/manage">
+                                <i class="fas fa-edit me-2"></i>
+                                健康常识管理
+                            </a>
+                        </li>
+                        <li class="nav-item mt-3">
+                            <a class="nav-link text-danger" href="/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>
+                                退出登录
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- 主内容区 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">健康常识</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshTips()">
+                                <i class="fas fa-sync-alt me-1"></i>刷新
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分类标签 -->
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-outline-primary active" onclick="filterByCategory('all')">
+                                全部
+                            </button>
+                            <button class="btn btn-outline-success" onclick="filterByCategory('nutrition')">
+                                <i class="fas fa-apple-alt me-1"></i>营养饮食
+                            </button>
+                            <button class="btn btn-outline-info" onclick="filterByCategory('exercise')">
+                                <i class="fas fa-running me-1"></i>运动健身
+                            </button>
+                            <button class="btn btn-outline-warning" onclick="filterByCategory('disease')">
+                                <i class="fas fa-virus me-1"></i>疾病预防
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="filterByCategory('lifestyle')">
+                                <i class="fas fa-home me-1"></i>生活方式
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 精选健康常识 -->
+                <div class="row mb-4">
+                    <div class="col-md-12">
+                        <div class="health-tip-card featured-tip">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="精选健康常识">
+                                </div>
+                                <div class="col-md-8">
+                                    <div class="health-tip-content">
+                                        <div class="mb-2">
+                                            <span class="category-tag category-nutrition">营养饮食</span>
+                                            <span class="badge bg-warning">精选</span>
+                                        </div>
+                                        <h4 class="mb-3">冬季养生：温暖过冬的营养指南</h4>
+                                        <p class="mb-3">
+                                            冬季是人体阳气最弱、阴气最盛的季节，合理的饮食调养对增强体质、预防疾病至关重要。本文将从饮食原则、推荐食材、食谱搭配等方面，为您详细介绍冬季养生的营养知识，帮助您温暖健康地度过寒冬...
+                                        </p>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div class="read-time">
+                                                <i class="fas fa-clock me-1"></i>阅读时间：5分钟
+                                                <i class="fas fa-eye ms-3 me-1"></i>浏览：2,456次
+                                            </div>
+                                            <button class="btn btn-primary" onclick="readFullArticle(1)">
+                                                <i class="fas fa-book-open me-1"></i>阅读全文
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 健康常识列表 -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-exercise">运动健身</span>
+                                </div>
+                                <h5 class="mb-2">办公室人员的颈椎保健指南</h5>
+                                <p class="mb-3 text-muted">
+                                    长时间伏案工作容易导致颈椎问题。本文介绍几个简单有效的颈椎保健方法，帮助办公室工作人员预防颈椎病...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>3分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>1,234次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(2)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-disease">疾病预防</span>
+                                </div>
+                                <h5 class="mb-2">流感季节的预防措施全攻略</h5>
+                                <p class="mb-3 text-muted">
+                                    冬季是流感高发季节，如何有效预防流感？本文从疫苗接种、个人卫生、环境消毒等方面提供专业建议...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>4分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>2,156次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(3)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-lifestyle">生活方式</span>
+                                </div>
+                                <h5 class="mb-2">改善睡眠质量的10个科学方法</h5>
+                                <p class="mb-3 text-muted">
+                                    良好的睡眠对健康至关重要。本文整理了10个经过科学验证的改善睡眠质量的方法，帮助您获得更好的休息...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>6分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>3,456次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(4)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-nutrition">营养饮食</span>
+                                </div>
+                                <h5 class="mb-2">儿童营养均衡的实用指南</h5>
+                                <p class="mb-3 text-muted">
+                                    儿童时期是生长发育的关键阶段，合理营养对儿童健康成长至关重要。本文为家长提供科学的营养指导...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>5分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>1,789次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(5)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-exercise">运动健身</span>
+                                </div>
+                                <h5 class="mb-2">中老年人安全运动指南</h5>
+                                <p class="mb-3 text-muted">
+                                    适量运动对中老年人健康有益，但需要注意运动方式和强度。本文介绍适合中老年人的安全运动方法...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>4分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>987次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(6)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="health-tip-card">
+                            <img src="https://via.placeholder.com/400x200" class="health-tip-image" alt="健康常识">
+                            <div class="health-tip-content">
+                                <div class="mb-2">
+                                    <span class="category-tag category-disease">疾病预防</span>
+                                </div>
+                                <h5 class="mb-2">高血压的生活方式干预措施</h5>
+                                <p class="mb-3 text-muted">
+                                    高血压是常见慢性疾病，除药物治疗外，生活方式干预同样重要。本文详细介绍高血压患者的日常管理要点...
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="read-time">
+                                        <i class="fas fa-clock me-1"></i>7分钟
+                                        <i class="fas fa-eye ms-3 me-1"></i>2,345次
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="readFullArticle(7)">
+                                        阅读更多
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分页 -->
+                <nav aria-label="健康常识分页" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item disabled">
+                            <a class="page-link" href="#" tabindex="-1">上一页</a>
+                        </li>
+                        <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                        <li class="page-item"><a class="page-link" href="#">2</a></li>
+                        <li class="page-item"><a class="page-link" href="#">3</a></li>
+                        <li class="page-item">
+                            <a class="page-link" href="#">下一页</a>
+                        </li>
+                    </ul>
+                </nav>
+            </main>
+        </div>
+    </div>
+
+    <!-- 创建健康常识按钮（仅管理员可见） -->
+    <button class="btn-create" th:if="${session.currentUser?.role.toString() == 'ADMIN'}" 
+            onclick="location.href='/health-tip/create'" title="发布健康常识">
+        <i class="fas fa-plus"></i>
+    </button>
+
+    <!-- 文章阅读模态框 -->
+    <div class="modal fade" id="articleModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="articleModalTitle">文章标题</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="articleModalBody">
+                    <!-- 文章内容 -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="btn btn-primary" onclick="printArticle()">
+                        <i class="fas fa-print me-1"></i>打印
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" onclick="shareArticle()">
+                        <i class="fas fa-share me-1"></i>分享
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function filterByCategory(category) {
+            // 更新按钮状态
+            document.querySelectorAll('.btn-outline-primary, .btn-outline-success, .btn-outline-info, .btn-outline-warning, .btn-outline-secondary').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // 这里应该调用后端API进行筛选
+            console.log('筛选分类：', category);
+            alert('筛选功能开发中...');
+        }
+
+        function readFullArticle(id) {
+            // 这里应该根据ID从后端获取文章内容
+            const modal = new bootstrap.Modal(document.getElementById('articleModal'));
+            document.getElementById('articleModalTitle').textContent = '冬季养生：温暖过冬的营养指南';
+            document.getElementById('articleModalBody').innerHTML = `
+                <div class="article-header mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <span class="category-tag category-nutrition">营养饮食</span>
+                            <span class="badge bg-warning">精选</span>
+                        </div>
+                        <div class="text-muted">
+                            <i class="fas fa-calendar me-1"></i>2024-01-15
+                            <i class="fas fa-eye ms-3 me-1"></i>2,456次浏览
+                        </div>
+                    </div>
+                    <img src="https://via.placeholder.com/800x400" class="img-fluid rounded" alt="文章配图">
+                </div>
+                
+                <div class="article-content">
+                    <h4>引言</h4>
+                    <p>冬季是人体阳气最弱、阴气最盛的季节，气温骤降、日照减少，人体容易出现各种不适。合理的饮食调养对增强体质、提高抗寒能力、预防冬季常见疾病至关重要。</p>
+                    
+                    <h4>冬季饮食原则</h4>
+                    <h5>1. 温补为主，适当进补</h5>
+                    <p>冬季应选择温热性食物，如羊肉、牛肉、鸡肉等肉类，以及核桃、红枣、桂圆等干果。这些食物能够温补阳气，增强抗寒能力。</p>
+                    
+                    <h5>2. 多吃根茎类蔬菜</h5>
+                    <p>萝卜、胡萝卜、山药、土豆等根茎类蔬菜营养丰富，富含维生素和矿物质，有助于增强免疫力。</p>
+                    
+                    <h5>3. 适量补充维生素</h5>
+                    <p>冬季日照时间短，人体容易缺乏维生素D，可适量食用富含维生素D的食物，如深海鱼类、蛋黄等。</p>
+                    
+                    <h4>推荐食材</h4>
+                    <ul>
+                        <li><strong>肉类：</strong>羊肉、牛肉、鸡肉、鸭肉</li>
+                        <li><strong>蔬菜：</strong>白萝卜、胡萝卜、山药、白菜、菠菜</li>
+                        <li><strong>水果：</strong>苹果、梨、枣、桂圆、核桃</li>
+                        <li><strong>调料：</strong>生姜、大葱、大蒜、花椒、桂皮</li>
+                    </ul>
+                    
+                    <h4>冬季养生食谱</h4>
+                    <h5>1. 羊肉汤</h5>
+                    <p>材料：羊肉500g，白萝卜200g，生姜3片，大葱1根，调料适量。<br>
+                    做法：羊肉洗净切块，焯水后与白萝卜、生姜、大葱同煮，至肉烂汤浓即可。</p>
+                    
+                    <h5>2. 红枣山药粥</h5>
+                    <p>材料：红枣10颗，山药200g，大米100g，冰糖适量。<br>
+                    做法：大米煮粥，山药去皮切块，红枣去核，一同煮制至烂熟，加冰糖调味。</p>
+                    
+                    <h4>饮食禁忌</h4>
+                    <ul>
+                        <li>避免生冷食物，以免损伤脾胃阳气</li>
+                        <li>控制辛辣刺激性食物的摄入</li>
+                        <li>避免暴饮暴食，保持饮食规律</li>
+                        <li>少吃油炸、烧烤类食物</li>
+                    </ul>
+                    
+                    <h4>结语</h4>
+                    <p>冬季养生重在温补，通过合理饮食调养，能够有效增强体质，提高抗寒能力，预防疾病。同时要注意适量运动，保持良好的作息习惯，全面提高身体免疫力。</p>
+                </div>
+            `;
+            modal.show();
+        }
+
+        function printArticle() {
+            window.print();
+        }
+
+        function shareArticle() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '健康常识',
+                    text: '查看这篇健康常识文章',
+                    url: window.location.href
+                });
+            } else {
+                // 复制链接到剪贴板
+                const dummy = document.createElement('input');
+                document.body.appendChild(dummy);
+                dummy.value = window.location.href;
+                dummy.select();
+                document.execCommand('copy');
+                document.body.removeChild(dummy);
+                alert('链接已复制到剪贴板！');
+            }
+        }
+
+        function refreshTips() {
+            // 这里应该调用后端API刷新数据
+            location.reload();
+        }
+
+        // 添加打印样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @media print {
+                .modal-header, .modal-footer {
+                    display: none !important;
+                }
+                .modal-dialog {
+                    max-width: 100% !important;
+                    margin: 0 !important;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>病历管理 - 医生工作台</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 15px 20px; margin: 5px 10px; border-radius: 8px; }
+    .sidebar .nav-link.active { background: rgba(255,255,255,0.2); color: white; }
+    /* 🎨 角色专属主题色 */
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse"
+         th:classappend="${session.currentUser != null && session.currentUser.role.name() == 'ADMIN' ? 'theme-admin' : 'theme-doctor'}"
+         xmlns:th="http://www.thymeleaf.org">
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4">
+          <i th:class="${session.currentUser != null && session.currentUser.role.name() == 'ADMIN' ? 'fas fa-user-shield' : 'fas fa-user-md'} + ' me-2'"></i>
+          <span th:text="${session.currentUser != null && session.currentUser.role.name() == 'ADMIN' ? '管理控制台' : '医生工作台'}"></span>
+        </h4>
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i>仪表板</a></li>
+          
+          <!-- 医生菜单 -->
+          <th:block th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-calendar-alt me-2"></i>排班管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar-check me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/health-tip/manage"><i class="fas fa-edit me-2"></i>文章发布</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+          </th:block>
+          
+          <!-- 管理员菜单 -->
+          <th:block th:if="${session.currentUser.role.name() == 'ADMIN'}">
+            <li class="nav-item"><a class="nav-link" href="/admin/users"><i class="fas fa-users me-2"></i>用户管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/appointment/manage"><i class="fas fa-calendar me-2"></i>预约管理</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/medical-record/manage"><i class="fas fa-file-medical me-2"></i>病历管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/room"><i class="fas fa-bed me-2"></i>病房管理</a></li>
+            <li class="nav-item"><a class="nav-link" href="/schedule"><i class="fas fa-clock me-2"></i>排班调度</a></li>
+            <li class="nav-item"><a class="nav-link" href="/announcement"><i class="fas fa-bullhorn me-2"></i>查看公告</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/system"><i class="fas fa-cog me-2"></i>系统管理</a></li>
+          </th:block>
+          
+          <li class="nav-item mt-3"><a class="nav-link text-danger" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+      <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">病历库管理</h1>
+        <div class="btn-toolbar mb-2 mb-md-0" th:if="${session.currentUser.role.name() != 'PATIENT'}">
+          <button type="button" class="btn btn-sm btn-primary" onclick="showAddRecordModal()">
+            <i class="fas fa-plus me-1"></i> 新建病历
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary ms-2">
+            <i class="fas fa-search me-1"></i> 搜索患者
+          </button>
+        </div>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+              <thead class="table-dark">
+              <tr>
+                <th>ID</th>
+                <th>患者姓名</th>
+                <th>诊断结果</th>
+                <th>处方摘要</th>
+                <th>创建时间</th>
+                <th>操作</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr th:if="${#lists.isEmpty(records)}">
+                <td colspan="6" class="text-center text-muted py-4">
+                  <i class="fas fa-file-medical fa-2x mb-2 d-block"></i>
+                  暂无病历记录
+                </td>
+              </tr>
+              <tr th:each="record : ${records}">
+                <td th:text="${record.id}">101</td>
+                <td>
+                  <div class="d-flex align-items-center">
+                    <div class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-2" style="width: 30px; height: 30px;">
+                      <i class="fas fa-user"></i>
+                    </div>
+                    <span class="fw-bold" th:text="${record.patient != null ? record.patient.realName : '未关联'}">张三</span>
+                  </div>
+                </td>
+                <td th:text="${record.diagnosis}">急性肠胃炎</td>
+                <td class="text-truncate" style="max-width: 150px;" th:text="${record.treatment != null ? #strings.abbreviate(record.treatment, 30) : '-'}">治疗方案...</td>
+                <td th:text="${record.recordDate != null ? #temporals.format(record.recordDate, 'yyyy-MM-dd HH:mm') : '-'}">2023-12-01</td>
+                <td>
+                  <div class="btn-group">
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            th:if="${session.currentUser.role.name() != 'PATIENT'}"
+                            th:onclick="'editRecord(' + ${record.id} + ')'">
+                      <i class="fas fa-edit"></i> 编辑
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-info"
+                            th:onclick="'showRecordDetail(' + ${record.id} + ')'">
+                      <i class="fas fa-eye"></i> 详情
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 详情模态框 -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">病历详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="detailContent">
+        <p class="text-center">加载中...</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增/编辑病历模态框 -->
+<div class="modal fade" id="recordModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="recordModalTitle">新建病历</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="recordForm">
+          <input type="hidden" id="recordId">
+          <div class="row g-3">
+            <div class="col-12" th:if="${session.currentUser.role.name() == 'DOCTOR' && appointments != null && !#lists.isEmpty(appointments)}">
+              <div class="alert alert-info">
+                <label class="form-label fw-bold">从预约创建病历（可选）</label>
+                <select class="form-select" id="appointmentSelect" onchange="loadAppointmentData()">
+                  <option value="">-- 选择预约（可选）--</option>
+                  <option th:each="appt : ${appointments}" 
+                          th:value="${appt.id}"
+                          th:data-patient-id="${appt.patient.id}"
+                          th:data-symptoms="${appt.symptoms}"
+                          th:data-diagnosis="${appt.diagnosis != null ? appt.diagnosis : ''}"
+                          th:text="${appt.patient.realName} + ' - ' + ${#temporals.format(appt.appointmentTime, 'yyyy-MM-dd HH:mm')} + ' (' + ${appt.status.getDescription()} + ')'">
+                    预约
+                  </option>
+                </select>
+                <small class="text-muted d-block mt-1">选择预约后，将自动填充患者信息和症状描述</small>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">病历号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="recordNumber" placeholder="系统自动生成" readonly>
+              <small class="text-muted">系统将自动生成病历号</small>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">选择患者 <span class="text-danger">*</span></label>
+              <select class="form-select" id="patientId" required>
+                <option value="">请选择患者</option>
+                <option th:each="patient : ${patients}" 
+                        th:value="${patient.id}" 
+                        th:text="${patient.realName} + ' (' + ${patient.phone} + ')'">
+                  患者姓名
+                </option>
+              </select>
+            </div>
+            <div class="col-md-6" id="doctorSelectWrapper" th:if="${session.currentUser.role.name() == 'ADMIN'}">
+              <label class="form-label">选择医生 <span class="text-danger">*</span></label>
+              <select class="form-select" id="doctorId">
+                <option value="">请选择医生</option>
+                <option th:each="doctor : ${doctors}" 
+                        th:value="${doctor.id}" 
+                        th:text="${doctor.realName} + ' (' + ${doctor.phone} + ')'">
+                  医生姓名
+                </option>
+              </select>
+            </div>
+            <input type="hidden" id="doctorIdHidden" th:if="${session.currentUser.role.name() == 'DOCTOR'}" th:value="${session.currentUser.id}">
+            <div class="col-12">
+              <label class="form-label">主诉 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="chiefComplaint" rows="2" placeholder="患者主要症状描述" required></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">现病史</label>
+              <textarea class="form-control" id="presentIllness" rows="3" placeholder="详细描述当前疾病情况"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">既往史</label>
+              <textarea class="form-control" id="pastHistory" rows="2" placeholder="患者既往疾病史"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">体格检查</label>
+              <textarea class="form-control" id="physicalExam" rows="3" placeholder="体格检查结果"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">诊断结果 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="diagnosis" placeholder="如：急性肠胃炎" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">治疗方案</label>
+              <textarea class="form-control" id="treatment" rows="3" placeholder="详细的治疗方案和用药说明"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" onclick="saveRecord()" id="saveRecordBtn"
+                th:if="${session.currentUser.role.name() != 'PATIENT'}">保存病历</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+  let recordModal, detailModal;
+  const currentUserId = /*[[${session.currentUser.id}]]*/ null;
+  const currentUserRole = /*[[${session.currentUser.role.name()}]]*/ null;
+  const appointments = /*[[${appointments}]]*/ [];
+
+  // 页面加载时初始化模态框
+  document.addEventListener('DOMContentLoaded', function() {
+    recordModal = new bootstrap.Modal(document.getElementById('recordModal'));
+    detailModal = new bootstrap.Modal(document.getElementById('detailModal'));
+    
+    // 根据角色显示/隐藏医生选择框
+    if (currentUserRole === 'DOCTOR') {
+      const doctorSelectWrapper = document.getElementById('doctorSelectWrapper');
+      if (doctorSelectWrapper) {
+        doctorSelectWrapper.style.display = 'none';
+      }
+    } else if (currentUserRole === 'ADMIN') {
+      const doctorSelectWrapper = document.getElementById('doctorSelectWrapper');
+      if (doctorSelectWrapper) {
+        doctorSelectWrapper.style.display = 'block';
+      }
+    }
+  });
+
+  // 生成病历号（格式：MR + 年月日 + 随机4位数字）
+  function generateRecordNumber() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const random = Math.floor(1000 + Math.random() * 9000);
+    const recordNumber = 'MR' + year + month + day + random;
+    document.getElementById('recordNumber').value = recordNumber;
+  }
+
+  // 从预约加载数据
+  function loadAppointmentData() {
+    const appointmentSelect = document.getElementById('appointmentSelect');
+    const selectedOption = appointmentSelect.options[appointmentSelect.selectedIndex];
+    
+    if (selectedOption && selectedOption.value) {
+      const patientId = selectedOption.getAttribute('data-patient-id');
+      const symptoms = selectedOption.getAttribute('data-symptoms') || '';
+      const diagnosis = selectedOption.getAttribute('data-diagnosis') || '';
+      
+      // 填充患者
+      document.getElementById('patientId').value = patientId;
+      
+      // 填充症状描述（主诉）
+      if (symptoms) {
+        document.getElementById('chiefComplaint').value = symptoms;
+      }
+      
+      // 填充诊断（如果有）
+      if (diagnosis) {
+        document.getElementById('diagnosis').value = diagnosis;
+      }
+    }
+  }
+
+  // 显示新增病历模态框
+  function showAddRecordModal() {
+    document.getElementById('recordForm').reset();
+    document.getElementById('recordId').value = '';
+    document.getElementById('recordModalTitle').textContent = '新建病历';
+    document.getElementById('saveRecordBtn').textContent = '保存病历';
+    generateRecordNumber();
+    
+    // 重置预约选择
+    const appointmentSelect = document.getElementById('appointmentSelect');
+    if (appointmentSelect) {
+      appointmentSelect.value = '';
+    }
+    
+    // 如果是医生角色，使用隐藏的医生ID
+    if (currentUserRole === 'DOCTOR') {
+      const doctorSelectWrapper = document.getElementById('doctorSelectWrapper');
+      if (doctorSelectWrapper) {
+        doctorSelectWrapper.style.display = 'none';
+      }
+    } else if (currentUserRole === 'ADMIN') {
+      // 管理员显示医生选择框
+      const doctorSelectWrapper = document.getElementById('doctorSelectWrapper');
+      if (doctorSelectWrapper) {
+        doctorSelectWrapper.style.display = 'block';
+        document.getElementById('doctorId').required = true;
+      }
+    }
+    
+    recordModal.show();
+  }
+
+  // 显示病历详情
+  function showRecordDetail(id) {
+    console.log('showRecordDetail called with id:', id);
+    try {
+      if (!detailModal) {
+        detailModal = new bootstrap.Modal(document.getElementById('detailModal'));
+      }
+      
+      fetch('/api/medical-records/' + id)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('加载失败: ' + response.status);
+          }
+          return response.json();
+        })
+        .then(record => {
+          const content = `
+            <div class="row g-3">
+              <div class="col-md-6">
+                <strong>病历号：</strong>
+                <p>${record.recordNumber || '-'}</p>
+              </div>
+              <div class="col-md-6">
+                <strong>创建时间：</strong>
+                <p>${formatDateTime(record.recordDate)}</p>
+              </div>
+              <div class="col-md-6">
+                <strong>患者：</strong>
+                <p>${record.patient ? record.patient.realName : '未关联'} (${record.patient ? record.patient.phone : '-'})</p>
+              </div>
+              <div class="col-md-6">
+                <strong>医生：</strong>
+                <p>${record.doctor ? record.doctor.realName : '未关联'} (${record.doctor ? record.doctor.phone : '-'})</p>
+              </div>
+              <div class="col-12">
+                <strong>主诉：</strong>
+                <p>${record.chiefComplaint || '无'}</p>
+              </div>
+              ${record.presentIllness ? `
+              <div class="col-12">
+                <strong>现病史：</strong>
+                <p>${record.presentIllness}</p>
+              </div>
+              ` : ''}
+              ${record.pastHistory ? `
+              <div class="col-12">
+                <strong>既往史：</strong>
+                <p>${record.pastHistory}</p>
+              </div>
+              ` : ''}
+              ${record.physicalExam ? `
+              <div class="col-12">
+                <strong>体格检查：</strong>
+                <p>${record.physicalExam}</p>
+              </div>
+              ` : ''}
+              <div class="col-12">
+                <strong>诊断结果：</strong>
+                <p>${record.diagnosis || '无'}</p>
+              </div>
+              ${record.treatment ? `
+              <div class="col-12">
+                <strong>治疗方案：</strong>
+                <p>${record.treatment}</p>
+              </div>
+              ` : ''}
+            </div>
+          `;
+          document.getElementById('detailContent').innerHTML = content;
+          detailModal.show();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('加载详情失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('showRecordDetail error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 编辑病历
+  function editRecord(id) {
+    console.log('editRecord called with id:', id);
+    try {
+      if (!recordModal) {
+        recordModal = new bootstrap.Modal(document.getElementById('recordModal'));
+      }
+      
+      fetch('/api/medical-records/' + id)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('加载失败: ' + response.status);
+          }
+          return response.json();
+        })
+        .then(record => {
+          // 填充表单
+          const recordIdEl = document.getElementById('recordId');
+          const recordModalTitleEl = document.getElementById('recordModalTitle');
+          const saveRecordBtnEl = document.getElementById('saveRecordBtn');
+          
+          if (recordIdEl) recordIdEl.value = record.id;
+          if (recordModalTitleEl) recordModalTitleEl.textContent = '编辑病历';
+          if (saveRecordBtnEl) saveRecordBtnEl.textContent = '更新病历';
+          
+          const recordNumberEl = document.getElementById('recordNumber');
+          if (recordNumberEl) recordNumberEl.value = record.recordNumber || '';
+          
+          const patientIdEl = document.getElementById('patientId');
+          if (patientIdEl) patientIdEl.value = record.patient ? record.patient.id : '';
+          
+          if (record.doctor && currentUserRole === 'ADMIN') {
+            const doctorIdEl = document.getElementById('doctorId');
+            if (doctorIdEl) doctorIdEl.value = record.doctor.id;
+          }
+          
+          const chiefComplaintEl = document.getElementById('chiefComplaint');
+          if (chiefComplaintEl) chiefComplaintEl.value = record.chiefComplaint || '';
+          
+          const presentIllnessEl = document.getElementById('presentIllness');
+          if (presentIllnessEl) presentIllnessEl.value = record.presentIllness || '';
+          
+          const pastHistoryEl = document.getElementById('pastHistory');
+          if (pastHistoryEl) pastHistoryEl.value = record.pastHistory || '';
+          
+          const physicalExamEl = document.getElementById('physicalExam');
+          if (physicalExamEl) physicalExamEl.value = record.physicalExam || '';
+          
+          const diagnosisEl = document.getElementById('diagnosis');
+          if (diagnosisEl) diagnosisEl.value = record.diagnosis || '';
+          
+          const treatmentEl = document.getElementById('treatment');
+          if (treatmentEl) treatmentEl.value = record.treatment || '';
+          
+          // 隐藏预约选择（编辑时不需要）
+          const appointmentSelect = document.getElementById('appointmentSelect');
+          if (appointmentSelect && appointmentSelect.parentElement) {
+            appointmentSelect.parentElement.parentElement.style.display = 'none';
+          }
+          
+          recordModal.show();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('加载病历信息失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('editRecord error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 保存病历（新增或更新）
+  function saveRecord() {
+    console.log('saveRecord called');
+    try {
+      const recordId = document.getElementById('recordId').value;
+      const recordNumber = document.getElementById('recordNumber').value;
+      const patientId = document.getElementById('patientId').value;
+      let doctorId;
+      
+      if (currentUserRole === 'DOCTOR') {
+        const hiddenDoctorId = document.getElementById('doctorIdHidden');
+        doctorId = hiddenDoctorId ? hiddenDoctorId.value : currentUserId;
+      } else {
+        doctorId = document.getElementById('doctorId').value;
+      }
+      
+      const chiefComplaint = document.getElementById('chiefComplaint').value;
+      const presentIllness = document.getElementById('presentIllness').value;
+      const pastHistory = document.getElementById('pastHistory').value;
+      const physicalExam = document.getElementById('physicalExam').value;
+      const diagnosis = document.getElementById('diagnosis').value;
+      const treatment = document.getElementById('treatment').value;
+
+      console.log('Form data:', { recordId, recordNumber, patientId, doctorId, chiefComplaint, diagnosis });
+
+      if (!patientId || !doctorId || !chiefComplaint || !diagnosis) {
+        alert('请填写必填项！');
+        return;
+      }
+
+      const recordData = {
+        chiefComplaint: chiefComplaint,
+        presentIllness: presentIllness || null,
+        pastHistory: pastHistory || null,
+        physicalExam: physicalExam || null,
+        diagnosis: diagnosis,
+        treatment: treatment || null
+      };
+
+      let url, method;
+      if (recordId) {
+        // 更新病历
+        url = '/api/medical-records/' + recordId;
+        method = 'PUT';
+      } else {
+        // 新建病历
+        recordData.recordNumber = recordNumber;
+        recordData.patient = { id: parseInt(patientId) };
+        recordData.doctor = { id: parseInt(doctorId) };
+        url = '/api/medical-records?doctorId=' + doctorId;
+        method = 'POST';
+      }
+
+      console.log('Sending request:', { url, method, recordData });
+
+      fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(recordData)
+      })
+        .then(response => {
+          console.log('Response status:', response.status);
+          if (response.ok) {
+            return response.json();
+          } else {
+            return response.text().then(text => {
+              console.error('Error response:', text);
+              throw new Error(text || '保存失败');
+            });
+          }
+        })
+        .then(data => {
+          console.log('Success:', data);
+          alert(recordId ? '✅ 病历更新成功！' : '✅ 病历创建成功！');
+          if (recordModal) {
+            recordModal.hide();
+          }
+          location.reload();
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('❌ 保存失败：' + error.message);
+        });
+    } catch (error) {
+      console.error('saveRecord error:', error);
+      alert('操作失败：' + error.message);
+    }
+  }
+
+  // 工具函数：格式化日期时间
+  function formatDateTime(dateTimeStr) {
+    if (!dateTimeStr) return '-';
+    const dt = new Date(dateTimeStr);
+    return dt.toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).replace(/\//g, '-');
+  }
+</script>
+</body>
+</html>

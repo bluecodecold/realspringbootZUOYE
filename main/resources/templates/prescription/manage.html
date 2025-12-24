@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>药方管理 - 医疗管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .sidebar { min-height: 100vh; transition: all 0.3s; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 15px 20px; margin: 5px 10px; border-radius: 8px; }
+    .sidebar .nav-link.active { background: rgba(255,255,255,0.2); color: white; }
+    /* 🎨 角色专属主题色 */
+    .theme-patient { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .theme-doctor { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .theme-admin { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse"
+         th:classappend="${session.currentUser != null && session.currentUser.role.name() == 'PATIENT' ? 'theme-patient' : (session.currentUser != null && session.currentUser.role.name() == 'DOCTOR' ? 'theme-doctor' : 'theme-admin')}">
+      <div class="position-sticky pt-3">
+        <h4 class="text-white text-center mb-4">医疗系统</h4>
+        <ul class="nav flex-column">
+          <li class="nav-item"><a class="nav-link" href="/dashboard">仪表板</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/prescription/manage">
+            <span th:text="${session.currentUser.role.name() == 'PATIENT' ? '我的药方' : '药方管理'}">药方管理</span>
+          </a></li>
+          <li class="nav-item"><a class="nav-link" href="/logout">退出</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 mt-4">
+      <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">药方列表</h1>
+        <div class="btn-toolbar mb-2 mb-md-0" th:if="${session.currentUser.role.name() == 'DOCTOR'}">
+          <button type="button" class="btn btn-sm btn-success" onclick="openCreateRx()">
+            <i class="fas fa-prescription-bottle-alt"></i> 开具新药方
+          </button>
+        </div>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+              <tr>
+                <th>处方编号</th>
+                <th>开具时间</th>
+                <th th:if="${session.currentUser.role.name() != 'PATIENT'}">患者</th>
+                <th th:if="${session.currentUser.role.name() != 'DOCTOR'}">开方医生</th>
+                <th>药品摘要</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr th:each="p : ${prescriptions}">
+                <td><code th:text="${p.prescriptionNo}">RX2024001</code></td>
+                <td th:text="${#temporals.format(p.createTime, 'yyyy-MM-dd HH:mm')}"></td>
+
+                <td th:if="${session.currentUser.role.name() != 'PATIENT'}"
+                    th:text="${p.patient.realName}"></td>
+
+                <td th:if="${session.currentUser.role.name() != 'DOCTOR'}"
+                    th:text="${p.doctor.realName}"></td>
+
+                <td th:text="${#strings.abbreviate(p.medicines, 20)}">阿莫西林...</td>
+
+                <td>
+                                        <span class="badge"
+                                              th:classappend="${p.status.name() == 'PENDING' ? 'bg-warning' : (p.status.name() == 'COMPLETED' ? 'bg-success' : 'bg-secondary')}"
+                                              th:text="${p.status.getDescription()}">待取药</span>
+                </td>
+
+                <td>
+                  <button class="btn btn-sm btn-outline-primary"
+                          th:onclick="'viewDetail(' + ${p.id} + ')'">
+                    详情
+                  </button>
+                  <button class="btn btn-sm btn-success"
+                          th:if="${p.status.name() == 'PENDING' && session.currentUser.role.name() != 'PATIENT'}"
+                          th:onclick="'dispense(' + ${p.id} + ')'">
+                    发药
+                  </button>
+                </td>
+              </tr>
+
+              <tr th:if="${#lists.isEmpty(prescriptions)}">
+                <td colspan="7" class="text-center text-muted py-4">暂无药方记录</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="rxModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">处方详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="fw-bold">药品清单：</label>
+          <p id="rxMedicines" class="bg-light p-2 rounded"></p>
+        </div>
+        <div class="mb-3">
+          <label class="fw-bold">用法用量：</label>
+          <p id="rxDosage"></p>
+        </div>
+        <div>
+          <label class="fw-bold">医嘱备注：</label>
+          <p id="rxNotes" class="text-muted"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 开具新药方 -->
+<div class="modal fade" id="createRxModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">开具新药方</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">选择患者</label>
+          <select class="form-select" id="rxPatientId">
+            <option value="" selected disabled>请选择预约过的患者</option>
+            <option th:each="p : ${doctorPatients}"
+                    th:value="${p.id}"
+                    th:text="${p.realName + '（ID:' + p.id + ')'}">
+              张三
+            </option>
+          </select>
+          <div class="form-text" th:if="${#lists.isEmpty(doctorPatients)}">暂无预约患者可开方</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">药品清单</label>
+          <textarea class="form-control" id="rxMedicinesInput" rows="2" placeholder="例如：阿莫西林0.5g*14片"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">用法用量</label>
+          <textarea class="form-control" id="rxDosageInput" rows="2" placeholder="例如：口服 每日3次 每次1片"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">医嘱备注</label>
+          <textarea class="form-control" id="rxNotesInput" rows="2" placeholder="例如：饭后服用，若过敏立即停药"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="text-muted small me-auto">当前为前端占位，提交后仅弹窗提示。</div>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-success" onclick="submitCreateRx()">提交</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const RX_API = '/api/prescriptions';
+  const SESSION_DOCTOR_ID = /*[[${doctorId}]]*/ 0;
+
+  function viewDetail(id) {
+    // 调用后端接口获取详情
+    // 假设 PrescriptionController 没有 getById 接口，这里用假数据演示
+    // 真实开发请用 fetch('/api/prescriptions/' + id)...
+
+    // 为了演示，我们先尝试从当前页面的 DOM 里通过 data 属性拿数据（高级技巧），
+    // 或者直接弹窗显示"加载中"。这里简单弹窗：
+    var modal = new bootstrap.Modal(document.getElementById('rxModal'));
+
+    document.getElementById('rxMedicines').textContent = "药品清单暂无";
+    document.getElementById('rxDosage').textContent = "1日3次，饭后服用";
+    document.getElementById('rxNotes').textContent = "注意休息，多喝水";
+
+    modal.show();
+  }
+
+  // 打开开方弹窗（占位）
+  function openCreateRx() {
+    const modal = new bootstrap.Modal(document.getElementById('createRxModal'));
+    modal.show();
+  }
+
+  // 暂存开方（占位，未对接后端）
+  function submitCreateRx() {
+    const patientId = document.getElementById('rxPatientId').value;
+    const medicines = document.getElementById('rxMedicinesInput').value;
+    const dosage = document.getElementById('rxDosageInput').value;
+    const notes = document.getElementById('rxNotesInput').value;
+
+    if(!patientId || !medicines) {
+      alert('患者与药品清单为必填');
+      return;
+    }
+
+    const payload = {
+      patientId: Number(patientId),
+      medicines,
+      dosage,
+      notes
+    };
+
+    fetch(`${RX_API}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(res => {
+      if(res.ok) {
+        alert('已保存');
+        location.reload();
+      } else {
+        alert('保存失败，请检查患者ID是否存在');
+      }
+    }).catch(() => alert('网络错误，请稍后再试'));
+
+    const modalEl = document.getElementById('createRxModal');
+    bootstrap.Modal.getInstance(modalEl).hide();
+  }
+
+  // 发药：更新处方状态为 COMPLETED
+  function dispense(id) {
+    if(!confirm('确认已向患者发药？')) return;
+    fetch(`${RX_API}/${id}/status?status=COMPLETED`, {
+      method: 'PUT'
+    }).then(res => {
+      if(res.ok) {
+        alert('发药完成');
+        location.reload();
+      } else {
+        res.text().then(t => alert(t || '操作失败'));
+      }
+    }).catch(() => alert('网络错误，请稍后再试'));
+  }
+
+</script>
+</body>
+</html>
